@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Color Mixing</title>
+<meta name="theme-color" content="#cfd4d3">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='11' cy='16' r='10' fill='%23ffd21a'/><circle cx='21' cy='16' r='10' fill='%231f5fd0'/><path d='M16 7.3a10 10 0 0 1 0 17.4 10 10 0 0 1 0-17.4' fill='%232fa24a'/></svg>">
+<style>
+/* Neutral gray table and white enamel, so the paint is the only real color. */
+:root { --table:#cfd4d3; --enamel:#f4f6f5; --well:#e3e7e6; --rim:#23324a; --ink:#1d2736; }
+* { box-sizing:border-box; margin:0; -webkit-tap-highlight-color:transparent; }
+html, body { height:100%; overflow:hidden; overscroll-behavior:none; }
+body {
+  background:var(--table); color:var(--ink);
+  font-family:ui-rounded,"SF Pro Rounded","Nunito","Varela Round",system-ui,sans-serif;
+  user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+}
+main {
+  height:100dvh; display:grid; gap:12px; justify-items:center; align-items:center;
+  grid-template:"sum" auto "bowl" minmax(0,1fr) "acts" auto "tubs" auto "kept" auto / 100%;
+  padding:max(12px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));
+}
+button { font:inherit; color:inherit; border:0; background:none; cursor:pointer; }
+button:focus-visible, canvas:focus-visible { outline:4px solid var(--rim); outline-offset:4px; }
+
+#sum { grid-area:sum; min-height:92px; text-align:center; width:100%; padding:0 48px; }
+#dots { display:flex; justify-content:center; align-items:center; gap:7px; min-height:42px; font-size:24px; font-weight:700; }
+.dot { width:34px; height:34px; border-radius:50%; display:grid; place-items:center; font-size:16px; box-shadow:0 0 0 3px var(--enamel); flex:none; }
+.dot.ask { background:var(--enamel); font-size:22px; }
+.dot.pop { animation:pop .45s cubic-bezier(.3,1.8,.5,1); }
+@keyframes pop { from { transform:scale(.2); } }
+#name { font-size:36px; line-height:1.25; font-weight:800; min-height:45px; text-wrap:balance; }
+
+#bowlbox { grid-area:bowl; width:100%; height:100%; display:grid; place-items:center; container-type:size; }
+#bowl {
+  width:min(100cqw,100cqh); height:min(100cqw,100cqh); border-radius:50%; display:block; touch-action:none; cursor:grab;
+  background:radial-gradient(circle at 50% 45%,var(--well) 55%,#d3d9d8 100%);
+  border:14px solid var(--enamel); box-shadow:0 0 0 5px var(--rim),0 12px 22px 2px rgb(29 39 54/.3);
+}
+#acts { grid-area:acts; display:flex; gap:10px; padding-top:8px; }
+#acts button { min-height:48px; padding:0 20px; border-radius:24px; background:var(--enamel); font-size:18px; font-weight:700; }
+#acts button:active { transform:translateY(2px); }
+#acts button:disabled { opacity:.45; cursor:default; }
+#sound { position:fixed; top:max(10px,env(safe-area-inset-top)); right:10px; width:48px; height:48px; display:grid; place-items:center; }
+
+.row { display:flex; justify-content:center; gap:10px; width:100%; }
+#tubs { grid-area:tubs; } #kept { grid-area:kept; min-height:46px; }
+.tub {
+  width:min(17vw,76px); aspect-ratio:1; border-radius:50%; background:var(--c); touch-action:none; padding:0; flex:none;
+  border:6px solid var(--enamel); box-shadow:0 0 0 3px var(--rim),0 5px 9px 2px rgb(29 39 54/.28),inset 0 5px 7px rgb(0 0 0/.2);
+}
+#kept .tub { width:44px; border-width:4px; }
+.tub.lift { opacity:.55; }
+#ghost { position:fixed; left:0; top:0; width:72px; height:72px; margin:-36px; border-radius:50% 46% 52% 48%; pointer-events:none; display:none; box-shadow:0 8px 14px rgb(29 39 54/.35); }
+
+@media (orientation:landscape) and (max-height:620px) {
+  main { grid-template:"bowl sum" auto "bowl acts" auto "bowl tubs" 1fr "bowl kept" auto / minmax(0,1fr) minmax(0,1fr); }
+  .tub { width:min(8vw,64px); }
+}
+@media (prefers-reduced-motion:reduce) { .dot.pop { animation:none; } }
+</style>
+</head>
+<body>
+<main>
+  <div id="sum"><div id="dots" aria-hidden="true"></div><div id="name" role="status"></div></div>
+  <div id="bowlbox"><canvas id="bowl" tabindex="0" role="img" aria-label="Mixing bowl. Drag to stir."></canvas></div>
+  <div id="acts">
+    <button id="stir">Stir</button><button id="keep">Keep</button><button id="empty">Empty</button>
+  </div>
+  <div class="row" id="tubs"></div>
+  <div class="row" id="kept"></div>
+</main>
+<button id="sound"></button>
+<div id="ghost"></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+
+/* ---------- Color ----------
+   Every paint is a recipe: parts of [red, yellow, blue, white, black].
+   Red/yellow/blue blend between the hand-picked colors below, the way paint
+   does (blue + yellow = green). Edit HUES to change how the mixes look. */
+const HUES = { // key = red,yellow,blue present
+  "100":[224,48,42], "010":[255,210,26], "001":[31,95,208],
+  "110":[245,132,31], "011":[47,162,74], "101":[122,58,168], "111":[107,66,38], "000":[0,0,0]
+};
+const CUBE = [];
+for (let i = 0; i < 8; i++) CUBE.push(HUES[`${i & 1}${i >> 1 & 1}${i >> 2 & 1}`]);
+const WHITE = [252,252,250], BLACK = [27,27,31];
+const out = [0,0,0];
+function mix(r, y, b, w, k) {              // writes the RGB result to `out`
+  const h = r + y + b, t = h + w + k || 1, m = Math.max(r, y, b) || 1;
+  r /= m; y /= m; b /= m;
+  for (let c = 0; c < 3; c++) {
+    let v = 0;
+    if (h > 0) for (let i = 1; i < 8; i++)
+      v += (i & 1 ? r : 1 - r) * (i & 2 ? y : 1 - y) * (i & 4 ? b : 1 - b) * CUBE[i][c];
+    out[c] = (v * h + WHITE[c] * w + BLACK[c] * k) / t;
+  }
+  return out;
+}
+const css = p => `rgb(${mix(...p).map(Math.round)})`;
+
+const BASE = [["red",[1,0,0,0,0]],["yellow",[0,1,0,0,0]],["blue",[0,0,1,0,0]],["white",[0,0,0,1,0]],["black",[0,0,0,0,1]]];
+const NAMES = [...BASE,
+  ["orange",[1,1,0,0,0]],["green",[0,1,1,0,0]],["purple",[1,0,1,0,0]],["brown",[1,1,1,0,0]],["gray",[0,0,0,1,1]],
+  ["light gray",[0,0,0,3,1]],["dark gray",[0,0,0,1,3]],
+  ["pink",[1,0,0,1,0]],["light pink",[1,0,0,3,0]],["light yellow",[0,1,0,1,0]],["cream",[0,1,0,4,0]],
+  ["light blue",[0,0,1,1,0]],["sky blue",[0,0,1,3,0]],["peach",[1,1,0,2,0]],["light green",[0,1,1,2,0]],["mint green",[0,1,1,6,0]],
+  ["light purple",[1,0,1,2,0]],["lavender",[1,0,1,6,0]],["tan",[1,1,1,3,0]],["beige",[1,1,1,9,0]],
+  ["dark red",[1,0,0,0,1]],["olive green",[0,1,0,0,1]],["navy blue",[0,0,1,0,1]],["dark green",[0,1,1,0,2]],
+  ["dark purple",[1,0,1,0,2]],["dark brown",[1,1,1,0,2]],
+  ["red orange",[3,1,0,0,0]],["golden yellow",[1,3,0,0,0]],["lime green",[0,3,1,0,0]],["teal",[0,1,3,0,0]],
+  ["blue purple",[1,0,3,0,0]],["berry",[3,0,1,0,0]],["reddish brown",[2,1,1,0,0]],["golden brown",[1,2,1,0,0]]
+].map(([n, p]) => [n, lab(mix(...p))]);
+function lab(rgb) {                        // OKLab: distances match what eyes see
+  const [r,g,b] = rgb.map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+  const l = Math.cbrt(.4122*r + .5363*g + .0515*b), m = Math.cbrt(.2119*r + .6807*g + .1074*b), s = Math.cbrt(.0883*r + .2817*g + .63*b);
+  return [.2105*l + .7936*m - .0041*s, 1.978*l - 2.4286*m + .4506*s, .0259*l + .7828*m - .8087*s];
+}
+function nameOf(p) {
+  const a = lab(mix(...p)); let best = "", bd = 9;
+  for (const [n, q] of NAMES) {
+    const d = Math.hypot(a[0]-q[0], a[1]-q[1], a[2]-q[2]);
+    if (d < bd) { bd = d; best = n; }
+  }
+  return best;
+}
+
+/* ---------- Paint simulation ----------
+   A small fluid grid. Each cell holds its own recipe, so where blue swirls
+   into yellow the streaks between them really are green. */
+const N = 128, SZ = N * N, R = N / 2 - 1, C = (N - 1) / 2;
+const F = () => new Float32Array(SZ);
+let u = F(), v = F(), u2 = F(), v2 = F(), pr = F(), dv = F();
+let dye = [F(),F(),F(),F(),F()], dye2 = [F(),F(),F(),F(),F()];
+const cover = F(), cells = [];
+for (let y = 1; y < N-1; y++) for (let x = 1; x < N-1; x++)
+  if (Math.hypot(x-C, y-C) < R) cells.push(y*N + x);
+const inside = new Uint8Array(SZ); for (const i of cells) inside[i] = 1;
+
+let drops = [], falling = [], mean = [0,0,0,0,0], stirred = 0, done = false, settle = 0;
+let finger = null, moved = 0, auto = 0, running = false;
+const NEED = 3;                            // how much stirring finishes a mix
+
+function push(x0, y0, x1, y1) {
+  let dx = x1-x0, dy = y1-y0; const len = Math.hypot(dx, dy); if (!len) return;
+  moved += len / N;
+  const f = Math.min(1, 7/len), rad = 13; dx *= f; dy *= f;
+  const steps = Math.ceil(len/5);
+  for (let s = 1; s <= steps; s++) {
+    const cx = x0+(x1-x0)*s/steps, cy = y0+(y1-y0)*s/steps;
+    for (let y = Math.max(1, cy-rad|0); y < Math.min(N-1, cy+rad); y++)
+      for (let x = Math.max(1, cx-rad|0); x < Math.min(N-1, cx+rad); x++) {
+        const i = y*N+x, w = Math.exp(-((x-cx)**2+(y-cy)**2)/50);
+        u[i] += (dx-u[i])*w; v[i] += (dy-v[i])*w;
+      }
+  }
+}
+function advect(src, dst, keep) {
+  for (const i of cells) {
+    const x = Math.max(0, Math.min(N-1.01, i%N - u[i])), y = Math.max(0, Math.min(N-1.01, (i/N|0) - v[i]));
+    const xi = x|0, yi = y|0, a = x-xi, b = y-yi, j = yi*N+xi;
+    for (let k = 0; k < src.length; k++) { const s = src[k];
+      dst[k][i] = keep*((1-b)*((1-a)*s[j]+a*s[j+1]) + b*((1-a)*s[j+N]+a*s[j+N+1])); }
+  }
+}
+function step() {
+  if (auto > 0) {
+    const a = auto*.17, b = (auto-1)*.17, r = R*(.5+.2*Math.sin(auto*.11));
+    push(C+Math.cos(-a)*r, C+Math.sin(-a)*r, C+Math.cos(-b)*r, C+Math.sin(-b)*r); auto--;
+  }
+  // keep the flow swirling instead of piling up
+  for (const i of cells) dv[i] = -.5*(u[i+1]-u[i-1]+v[i+N]-v[i-N]);
+  pr.fill(0);
+  for (let n = 0; n < 12; n++) for (const i of cells)
+    pr[i] = (dv[i] + (inside[i-1]?pr[i-1]:pr[i]) + (inside[i+1]?pr[i+1]:pr[i]) + (inside[i-N]?pr[i-N]:pr[i]) + (inside[i+N]?pr[i+N]:pr[i]))/4;
+  let speed = 0;
+  for (const i of cells) {
+    u[i] -= .5*((inside[i+1]?pr[i+1]:pr[i])-(inside[i-1]?pr[i-1]:pr[i]));
+    v[i] -= .5*((inside[i+N]?pr[i+N]:pr[i])-(inside[i-N]?pr[i-N]:pr[i]));
+    speed = Math.max(speed, Math.abs(u[i])+Math.abs(v[i]));
+  }
+  if (speed > .03) {
+    advect(dye, dye2, 1); [dye, dye2] = [dye2, dye];
+    advect([u,v], [u2,v2], .95); [u,u2] = [u2,u]; [v,v2] = [v2,v];
+  }
+  // stirring pulls every cell toward the bowl's average and spreads the puddle
+  let k = drops.length ? 1-Math.exp(-moved*.5) : 0;
+  if (drops.length && moved) {
+    stirred += moved*.5;
+    if (!done && stirred > NEED && !falling.length) { done = true; settle = 50; reveal(); }
+  }
+  moved = 0;
+  if (settle > 0) { settle--; k = Math.max(k, .1); }
+  if (k > 0) for (const i of cells) {
+    let s = 0; for (let c = 0; c < 5; c++) s += dye[c][i];
+    if (s < .02) continue;
+    const g = Math.min(1, s + s*(1-s)*k*9)/s;
+    for (let c = 0; c < 5; c++) { const d = dye[c]; d[i] = (d[i]+(mean[c]*s-d[i])*k)*g; }
+  }
+  for (const d of falling) {               // a landing drop spreads out
+    d.t++; const r = R*.36*(1-(1-d.t/16)**3);
+    for (const i of cells) {
+      const x = i%N-d.x, y = (i/N|0)-d.y, a = Math.atan2(y,x);
+      const e = r*(1+.07*Math.sin(3*a+d.x)+.05*Math.sin(5*a+d.y))-Math.hypot(x,y);
+      if (e > 0) { const w = Math.min(1,e/2.5); for (let c = 0; c < 5; c++) dye[c][i] += (d.p[c]-dye[c][i])*w; }
+    }
+  }
+  if (falling.some(d => d.t === 16)) for (let n = 0; n < 2; n++) {   // soften the drop's edge
+    for (let c = 0; c < 5; c++) { const d = dye[c], e = dye2[c]; for (const i of cells) e[i] = .4*d[i]+.15*((inside[i-1]?d[i-1]:d[i])+(inside[i+1]?d[i+1]:d[i])+(inside[i-N]?d[i-N]:d[i])+(inside[i+N]?d[i+N]:d[i])); }
+    [dye, dye2] = [dye2, dye];
+  }
+  falling = falling.filter(d => d.t < 16);
+  return speed > .03 || falling.length || settle || auto || finger;
+}
+
+const cv = $("bowl"), g = cv.getContext("2d");
+const small = document.createElement("canvas"); small.width = small.height = N;
+const sg = small.getContext("2d"), img = sg.createImageData(N, N);
+function draw() {
+  for (let i = 0; i < SZ; i++) cover[i] = dye[0][i]+dye[1][i]+dye[2][i]+dye[3][i]+dye[4][i];
+  // Rim cells sit under the round edge; copy inward so the paint reaches it.
+  for (let i = 0; i < SZ; i++) {
+    let j = i;
+    if (!inside[i]) { const x = i%N-C, y = (i/N|0)-C, f = (R-1.5)/Math.hypot(x,y); j = Math.round(y*f+C)*N+Math.round(x*f+C); }
+    const s = cover[j], o = i*4;
+    if (s < .3) { img.data[o+3] = 0; continue; }
+    mix(dye[0][j],dye[1][j],dye[2][j],dye[3][j],dye[4][j]);
+    const lit = inside[j-1]&&inside[j+1]&&inside[j-N]&&inside[j+N] ? (cover[j+1]-cover[j-1]+cover[j+N]-cover[j-N])*38 : 0;
+    img.data[o] = out[0]+lit; img.data[o+1] = out[1]+lit; img.data[o+2] = out[2]+lit;
+    img.data[o+3] = Math.min(1,(s-.3)/.3)*255;
+  }
+  sg.putImageData(img, 0, 0);
+  g.clearRect(0, 0, cv.width, cv.height);
+  g.imageSmoothingQuality = "high"; g.drawImage(small, 0, 0, cv.width, cv.height);
+}
+function loop() { const more = step(); draw(); if (more) requestAnimationFrame(loop); else running = false; }
+function wake() { if (!running) { running = true; requestAnimationFrame(loop); } }
+new ResizeObserver(() => {
+  const s = Math.round(cv.clientWidth*Math.min(2, devicePixelRatio||1)); if (!s) return;
+  cv.width = cv.height = s; draw();
+}).observe(cv);
+
+/* ---------- Bowl actions ---------- */
+function addDrop(name, p, x, y) {
+  if (x === undefined) {                   // tapped, not dragged: pick a spot
+    const a = drops.length*2.4+2.6, r = R*.3; x = C+Math.cos(a)*r; y = C+Math.sin(a)*r;
+  }
+  drops.push({ name, p }); falling.push({ p, x, y, t:0 });
+  mean = mean.map((_, c) => drops.reduce((s, d) => s+d.p[c], 0)/drops.length);
+  stirred = 0; done = false; settle = 0; auto = 0;
+  showSum(); wake();
+  if (kinds().length === 1) say(name);
+}
+function kinds() {
+  const m = new Map();
+  for (const d of drops) { const k = d.p.join(); m.has(k) ? m.get(k).n++ : m.set(k, { ...d, n:1 }); }
+  return [...m.values()];
+}
+function dot(p, n) {
+  const e = document.createElement("span"); e.className = "dot";
+  if (p) { e.style.background = css(p); const [r,gr,b] = out; e.style.color = r*.3+gr*.59+b*.11 > 140 ? "#1d2736" : "#fff"; if (n > 1) e.textContent = n; }
+  else { e.className += " ask"; e.textContent = "?"; }
+  return e;
+}
+function showSum() {
+  const ks = kinds(), box = $("dots"); box.replaceChildren();
+  ks.forEach((d, i) => { if (i) box.append("+"); box.append(dot(d.p, d.n)); });
+  if (ks.length > 1) { box.append("="); const e = dot(done && mean); if (done) e.classList.add("pop"); box.append(e); }
+  const text = ks.length === 1 ? ks[0].name : done ? nameOf(mean) : "";
+  $("name").textContent = text && text[0].toUpperCase()+text.slice(1);
+  $("stir").disabled = $("empty").disabled = !drops.length;
+  $("keep").disabled = !(done && ks.length > 1);
+}
+function reveal() {
+  showSum();
+  const ks = [...new Set(kinds().map(d => d.name))], n = nameOf(mean);
+  if (kinds().length < 2) return;
+  const list = ks.length > 1 ? ks.slice(0,-1).join(", ")+" and "+ks.at(-1) : ks[0];
+  say(`${list} make ${n}!`);
+}
+$("stir").onclick = () => { auto = 125; wake(); };
+$("empty").onclick = () => {
+  drops = []; falling = []; stirred = settle = auto = 0; done = false; mean = [0,0,0,0,0];
+  for (const a of [...dye,u,v]) a.fill(0);
+  showSum(); draw();
+};
+$("keep").onclick = () => {
+  if (!kept.some(p => p.join() === mean.join())) { kept.push([...mean]); kept = kept.slice(-6); save("kept", kept); showKept(); }
+};
+
+const at = e => { const r = cv.getBoundingClientRect(), b = cv.clientLeft;
+  return [(e.clientX-r.left-b)/cv.clientWidth*N, (e.clientY-r.top-b)/cv.clientHeight*N]; };
+cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); finger = { id:e.pointerId, p:at(e) }; auto = 0; wake(); };
+cv.onpointermove = e => { if (finger?.id !== e.pointerId) return; const q = at(e); push(...finger.p, ...q); finger.p = q; wake(); };
+cv.onpointerup = cv.onpointercancel = e => { if (finger?.id === e.pointerId) finger = null; };
+cv.onkeydown = e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); if (drops.length) $("stir").click(); } };
+
+/* ---------- Tubs: tap to drop, or drag into the bowl ---------- */
+function tub(name, p) {
+  const b = document.createElement("button"); b.className = "tub"; b.style.setProperty("--c", css(p)); b.setAttribute("aria-label", name);
+  let start = null, drag = false; const ghost = $("ghost");
+  const end = () => { start = null; ghost.style.display = "none"; b.classList.remove("lift"); };
+  b.onpointerdown = e => { b.setPointerCapture(e.pointerId); start = [e.clientX, e.clientY]; drag = false; };
+  b.onpointermove = e => {
+    if (!start) return;
+    if (!drag && Math.hypot(e.clientX-start[0], e.clientY-start[1]) > 12) { drag = true; b.classList.add("lift"); ghost.style.background = css(p); ghost.style.display = "block"; }
+    if (drag) ghost.style.transform = `translate(${e.clientX}px,${e.clientY}px)`;
+  };
+  b.onpointerup = e => {
+    if (start && drag) { const [x,y] = at(e); if (Math.hypot(x-C, y-C) < R) addDrop(name, p, x, y); }
+    end();
+  };
+  b.onpointercancel = end;
+  b.onclick = () => { if (drag) drag = false; else addDrop(name, p); };
+  return b;
+}
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem("mix-"+k)) ?? d; } catch { return d; } };
+const save = (k, x) => { try { localStorage.setItem("mix-"+k, JSON.stringify(x)); } catch {} };
+let kept = load("kept", []);
+const showKept = () => $("kept").replaceChildren(...kept.map(p => tub(nameOf(p), p)));
+
+/* ---------- Voice ---------- */
+let sound = load("sound", true);
+function say(t) {
+  if (!sound || !window.speechSynthesis) return;
+  speechSynthesis.cancel(); const s = new SpeechSynthesisUtterance(t); s.lang = "en-US"; s.rate = .9; speechSynthesis.speak(s);
+}
+function showSound() {
+  $("sound").innerHTML = `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/>${sound ? '<path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>' : '<path d="m16 9.5 5 5m0-5-5 5"/>'}</svg>`;
+  $("sound").setAttribute("aria-label", sound ? "Turn voice off" : "Turn voice on");
+}
+$("sound").onclick = () => { sound = !sound; save("sound", sound); if (!sound) window.speechSynthesis?.cancel(); showSound(); };
+
+$("tubs").append(...BASE.map(([n, p]) => tub(n, p)));
+showKept(); showSound(); showSum();
+</script>
+</body>
+</html>
