@@ -10,69 +10,104 @@
 <style>
 /* Neutral gray table and white enamel, so the paint is the only real color. */
 :root { --table:#cfd4d3; --enamel:#f4f6f5; --well:#e3e7e6; --rim:#23324a; --ink:#1d2736; }
+[data-mode=lights] { --table:#1b202a; --enamel:#39414f; --well:#0c0e13; --rim:#0a0c10; --ink:#eef1f5; }
 * { box-sizing:border-box; margin:0; -webkit-tap-highlight-color:transparent; }
 html, body { height:100%; overflow:hidden; overscroll-behavior:none; }
 body {
-  background:var(--table); color:var(--ink);
+  background:var(--table); color:var(--ink); transition:background .4s;
   font-family:ui-rounded,"SF Pro Rounded","Nunito","Varela Round",system-ui,sans-serif;
   user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
 }
 main {
-  height:100dvh; display:grid; gap:12px; justify-items:center; align-items:center;
-  grid-template:"sum" auto "bowl" minmax(0,1fr) "acts" auto "tubs" auto "kept" auto / 100%;
-  padding:max(12px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));
+  height:100dvh; display:grid; gap:8px; justify-items:center; align-items:center;
+  grid-template:"tabs" auto "sum" auto "stage" minmax(0,1fr) "acts" auto "tubs" auto "kept" auto / 100%;
+  padding:max(8px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom));
 }
-button { font:inherit; color:inherit; border:0; background:none; cursor:pointer; }
-button:focus-visible, canvas:focus-visible { outline:4px solid var(--rim); outline-offset:4px; }
+button { font:inherit; color:inherit; border:0; background:none; cursor:pointer; padding:0; }
+button:focus-visible, canvas:focus-visible { outline:4px solid #4b86e8; outline-offset:3px; }
+svg.i { width:26px; height:26px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; display:block; margin:0 auto; }
 
-#sum { grid-area:sum; min-height:92px; text-align:center; width:100%; padding:0 48px; }
-#dots { display:flex; justify-content:center; align-items:center; gap:7px; min-height:42px; font-size:24px; font-weight:700; }
-.dot { width:34px; height:34px; border-radius:50%; display:grid; place-items:center; font-size:16px; box-shadow:0 0 0 3px var(--enamel); flex:none; }
-.dot.ask { background:var(--enamel); font-size:22px; }
+#tabs { grid-area:tabs; display:flex; width:100%; max-width:460px; gap:4px; }
+#tabs button { flex:1; min-height:52px; border-radius:16px; font-size:14px; font-weight:700; }
+#tabs [aria-pressed=true] { background:var(--enamel); }
+#tabs #sound { flex:0 0 48px; }
+
+#sum { grid-area:sum; min-height:70px; text-align:center; width:100%; }
+#dots { display:flex; justify-content:center; align-items:center; gap:5px; min-height:36px; font-size:20px; font-weight:700; }
+.dot { width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-size:15px; box-shadow:0 0 0 3px var(--enamel); flex:0 1 30px; }
+.dot.ask { background:var(--enamel); font-size:20px; }
 .dot.pop { animation:pop .45s cubic-bezier(.3,1.8,.5,1); }
 @keyframes pop { from { transform:scale(.2); } }
-#name { font-size:36px; line-height:1.25; font-weight:800; min-height:45px; text-wrap:balance; }
+#name { font-size:27px; line-height:1.25; font-weight:800; min-height:34px; }
 
-#bowlbox { grid-area:bowl; width:100%; height:100%; display:grid; place-items:center; container-type:size; }
+#stage { grid-area:stage; width:100%; height:100%; display:grid; place-items:center; container-type:size; }
+#stage > * { display:none; }
+[data-mode=paint] #bowl, [data-mode=shapes] #board, [data-mode=lights] #board, [data-mode=hide] #hide { display:block; }
+#bowl, #board, #hide { border:12px solid var(--enamel); box-shadow:0 0 0 4px var(--rim),0 9px 18px 2px rgb(20 28 40/.3); touch-action:none; }
 #bowl {
-  width:min(100cqw,100cqh); height:min(100cqw,100cqh); border-radius:50%; display:block; touch-action:none; cursor:grab;
+  width:min(100cqw - 8px,100cqh - 8px); height:min(100cqw - 8px,100cqh - 8px); border-radius:50%; cursor:grab;
   background:radial-gradient(circle at 50% 45%,var(--well) 55%,#d3d9d8 100%);
-  border:14px solid var(--enamel); box-shadow:0 0 0 5px var(--rim),0 12px 22px 2px rgb(29 39 54/.3);
 }
-#acts { grid-area:acts; display:flex; gap:10px; padding-top:8px; }
-#acts button { min-height:48px; padding:0 20px; border-radius:24px; background:var(--enamel); font-size:18px; font-weight:700; }
+#board, #hide { width:min(100cqw - 8px,720px); height:calc(100cqh - 8px); border-radius:34px; background:var(--well); }
+#board { cursor:grab; } [data-mode=shapes] #board { background:#fbfcfb; }
+#hide { overflow:hidden; } #hide svg { width:100%; height:100%; display:block; }
+#cham { transition:color .5s; } #lines { transition:opacity .8s; } .won #lines { opacity:0; }
+.won #lid { animation:wink 1.6s 1s 2; } #lid { opacity:0; } @keyframes wink { 40%,60% { opacity:1; } }
+
+#acts { grid-area:acts; display:flex; justify-content:center; gap:6px; width:100%; padding-top:4px; }
+#acts button { flex:0 1 64px; min-width:0; min-height:52px; border-radius:15px; background:var(--enamel); font-size:12px; font-weight:700; }
+#acts button.shape { flex-basis:46px; }
+#acts button[aria-pressed=true] { background:var(--ink); color:var(--table); }
 #acts button:active { transform:translateY(2px); }
 #acts button:disabled { opacity:.45; cursor:default; }
-#sound { position:fixed; top:max(10px,env(safe-area-inset-top)); right:10px; width:48px; height:48px; display:grid; place-items:center; }
+#acts .shape svg { fill:currentColor; stroke:none; }
 
-.row { display:flex; justify-content:center; gap:10px; width:100%; }
-#tubs { grid-area:tubs; } #kept { grid-area:kept; min-height:46px; }
+#tubs { grid-area:tubs; display:grid; grid-template-columns:repeat(var(--cols,7),auto); justify-content:center; gap:7px 6px; }
+#kept { grid-area:kept; display:flex; justify-content:center; gap:8px; }
 .tub {
-  width:min(17vw,76px); aspect-ratio:1; border-radius:50%; background:var(--c); touch-action:none; padding:0; flex:none;
-  border:6px solid var(--enamel); box-shadow:0 0 0 3px var(--rim),0 5px 9px 2px rgb(29 39 54/.28),inset 0 5px 7px rgb(0 0 0/.2);
+  width:min((100vw - 60px)/7,54px); aspect-ratio:1; border-radius:50%; background:var(--c); touch-action:none; flex:none;
+  border:4px solid var(--enamel); box-shadow:0 0 0 2px var(--rim),0 4px 7px 1px rgb(20 28 40/.28),inset 0 4px 6px rgb(0 0 0/.18);
 }
-#kept .tub { width:44px; border-width:4px; }
-.tub.lift { opacity:.55; }
-#ghost { position:fixed; left:0; top:0; width:72px; height:72px; margin:-36px; border-radius:50% 46% 52% 48%; pointer-events:none; display:none; box-shadow:0 8px 14px rgb(29 39 54/.35); }
+.few .tub { width:min((100vw - 84px)/6,64px); }
+[data-mode=lights] .tub { box-shadow:0 0 14px var(--c); }
+#kept .tub { width:40px; }
+[data-mode=lights] #kept, [data-mode=hide] #kept, #kept:empty { display:none; }
+.tub.lift { opacity:.5; }
+#ghost { position:fixed; left:0; top:0; width:72px; height:72px; margin:-36px; border-radius:50% 46% 52% 48%; pointer-events:none; display:none; }
 
 @media (orientation:landscape) and (max-height:620px) {
-  main { grid-template:"bowl sum" auto "bowl acts" auto "bowl tubs" 1fr "bowl kept" auto / minmax(0,1fr) minmax(0,1fr); }
-  .tub { width:min(8vw,64px); }
+  main { grid-template:"stage tabs" auto "stage sum" 1fr "stage acts" auto "stage tubs" auto "stage kept" auto / minmax(0,1fr) minmax(0,1fr); column-gap:16px; }
+  .tub, .few .tub { width:min((50vw - 70px)/7,46px); }
 }
-@media (prefers-reduced-motion:reduce) { .dot.pop { animation:none; } }
+@media (prefers-reduced-motion:reduce) { .dot.pop, .won #lid { animation:none; } }
 </style>
 </head>
-<body>
+<body data-mode="paint">
 <main>
+  <nav id="tabs"></nav>
   <div id="sum"><div id="dots" aria-hidden="true"></div><div id="name" role="status"></div></div>
-  <div id="bowlbox"><canvas id="bowl" tabindex="0" role="img" aria-label="Mixing bowl. Drag to stir."></canvas></div>
-  <div id="acts">
-    <button id="stir">Stir</button><button id="keep">Keep</button><button id="empty">Empty</button>
+  <div id="stage">
+    <canvas id="bowl" tabindex="0" role="img" aria-label="Mixing bowl. Drag to stir."></canvas>
+    <canvas id="board" role="img" aria-label="Board. Drag the shapes on top of each other."></canvas>
+    <div id="hide"><svg viewBox="0 0 320 290" role="img" aria-label="A chameleon on a branch">
+      <g fill="#000" opacity=".05"><path d="M-40 60Q40-30 120 40Q50 110-40 60ZM210 30Q290-50 390 20Q300 100 210 30ZM-30 280Q30 220 90 290Q30 340-30 280ZM240 285Q290 225 370 270Q310 330 240 285Z"/></g>
+      <path d="M-200 232Q60 220 160 230T520 222" stroke="#5d4030" stroke-width="13" fill="none" stroke-linecap="round"/>
+      <g id="cham" fill="currentColor" stroke="none">
+        <path d="M95 158C38 158 18 214 52 238C84 256 108 222 84 206C70 199 60 212 70 219M122 180L108 224M150 182L156 224M198 176L190 224M214 170L226 222" fill="none" stroke="currentColor" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M80 165C82 105 140 82 200 100C198 62 232 48 262 88C296 104 304 128 288 142C268 160 240 162 226 172C200 200 100 200 80 165Z"/>
+      </g>
+      <g id="lines" fill="none" stroke="#000" stroke-opacity=".28" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M80 165C82 105 140 82 200 100C198 62 232 48 262 88C296 104 304 128 288 142C268 160 240 162 226 172M248 141Q272 142 292 126M212 108Q204 138 222 160"/>
+        <g fill="#000" fill-opacity=".13" stroke="none"><circle cx="118" cy="140" r="10"/><circle cx="150" cy="122" r="8"/><circle cx="152" cy="156" r="11"/><circle cx="184" cy="136" r="9"/><circle cx="104" cy="168" r="6"/></g>
+      </g>
+      <circle cx="248" cy="106" r="18" fill="#fff"/><circle id="pupil" cx="251" cy="108" r="8.5" fill="#1d2736"/><circle cx="254" cy="104" r="3" fill="#fff"/>
+      <circle id="lid" cx="248" cy="106" r="19"/>
+    </svg></div>
   </div>
-  <div class="row" id="tubs"></div>
-  <div class="row" id="kept"></div>
+  <div id="acts"></div>
+  <div id="tubs"></div>
+  <div id="kept"></div>
 </main>
-<button id="sound"></button>
 <div id="ghost"></div>
 
 <script>
@@ -100,35 +135,71 @@ function mix(r, y, b, w, k) {              // writes the RGB result to `out`
       v += (i & 1 ? r : 1 - r) * (i & 2 ? y : 1 - y) * (i & 4 ? b : 1 - b) * CUBE[i][c];
     out[c] = (v * h + WHITE[c] * w + BLACK[c] * k) / t;
   }
+  const f = 1 + 1.6*w*h/(t*t), l = out[0]*.3+out[1]*.59+out[2]*.11;   // keep pastels bright, not chalky
+  for (let c = 0; c < 3; c++) out[c] = Math.max(0, Math.min(255, l+(out[c]-l)*f));
   return out;
 }
 const css = p => `rgb(${mix(...p).map(Math.round)})`;
 
+
+const unit = p => { const t = p.reduce((a, b) => a+b); return p.map(x => x/t); };
 const BASE = [["red",[1,0,0,0,0]],["yellow",[0,1,0,0,0]],["blue",[0,0,1,0,0]],["white",[0,0,0,1,0]],["black",[0,0,0,0,1]]];
-const NAMES = [...BASE,
-  ["orange",[1,1,0,0,0]],["green",[0,1,1,0,0]],["purple",[1,0,1,0,0]],["brown",[1,1,1,0,0]],["gray",[0,0,0,1,1]],
-  ["light gray",[0,0,0,3,1]],["dark gray",[0,0,0,1,3]],
+// The paint tubs, two rows of seven. Add or change one here.
+const PAINTS = [
+  ["red",[1,0,0,0,0]],["orange",[1,1,0,0,0]],["yellow",[0,1,0,0,0]],["lime",[0,3,1,0,0]],["green",[0,1,1,0,0]],["teal",[0,1,3,0,0]],["sky blue",[0,0,2,3,0]],
+  ["blue",[0,0,1,0,0]],["purple",[1,0,1,0,0]],["pink",[5,0,1,7,0]],["peach",[1,1,0,2,0]],["brown",[1,1,1,0,0]],["white",[0,0,0,1,0]],["black",[0,0,0,0,1]]
+].map(([n, p]) => [n, unit(p)]);
+const RECIPES = [...BASE, ...PAINTS,
+  ["gray",[0,0,0,1,1]],["light gray",[0,0,0,3,1]],["dark gray",[0,0,0,1,3]],
   ["pink",[1,0,0,1,0]],["light pink",[1,0,0,3,0]],["light yellow",[0,1,0,1,0]],["cream",[0,1,0,4,0]],
-  ["light blue",[0,0,1,1,0]],["sky blue",[0,0,1,3,0]],["peach",[1,1,0,2,0]],["light green",[0,1,1,2,0]],["mint green",[0,1,1,6,0]],
-  ["light purple",[1,0,1,2,0]],["lavender",[1,0,1,6,0]],["tan",[1,1,1,3,0]],["beige",[1,1,1,9,0]],
-  ["dark red",[1,0,0,0,1]],["olive green",[0,1,0,0,1]],["navy blue",[0,0,1,0,1]],["dark green",[0,1,1,0,2]],
-  ["dark purple",[1,0,1,0,2]],["dark brown",[1,1,1,0,2]],
-  ["red orange",[3,1,0,0,0]],["golden yellow",[1,3,0,0,0]],["lime green",[0,3,1,0,0]],["teal",[0,1,3,0,0]],
-  ["blue purple",[1,0,3,0,0]],["berry",[3,0,1,0,0]],["reddish brown",[2,1,1,0,0]],["golden brown",[1,2,1,0,0]]
-].map(([n, p]) => [n, lab(mix(...p))]);
+  ["light blue",[0,0,1,1,0]],["pale blue",[0,0,1,5,0]],["light green",[0,1,1,2,0]],["mint green",[0,1,1,6,0]],
+  ["light purple",[1,0,1,2,0]],["lavender",[1,0,1,6,0]],["tan",[1,1,1,3,0]],["beige",[1,1,1,9,0]],["light teal",[0,1,3,4,0]],
+  ["dark red",[1,0,0,0,1]],["olive green",[0,1,0,0,1]],["navy blue",[0,0,1,0,1]],["dark green",[0,1,1,0,2]],["dark teal",[0,1,3,0,4]],
+  ["dark purple",[1,0,1,0,2]],["dark brown",[1,1,1,0,2]],["dark orange",[1,1,0,0,1]],
+  ["red orange",[3,1,0,0,0]],["golden yellow",[1,3,0,0,0]],["blue purple",[1,0,3,0,0]],["berry",[3,0,1,0,0]],
+  ["reddish brown",[2,1,1,0,0]],["golden brown",[1,2,1,0,0]],["moss green",[1,3,3,0,0]],["plum",[3,1,3,0,0]],
+  ["dusty pink",[4,1,1,5,0]],["dusty purple",[3,1,3,5,0]],["sage green",[1,3,3,6,0]],["slate blue",[1,1,3,3,0]],["mustard",[1,4,1,0,0]],["brick red",[4,1,1,0,0]],["denim blue",[1,1,4,0,0]],
+  ["steel blue",[0,0,2,3,5]],["dark pink",[5,0,1,7,13]],["dark tan",[1,1,0,2,4]]
+];
+const NAMES = RECIPES.map(([n, p]) => [n, lab(mix(...p))]);
 function lab(rgb) {                        // OKLab: distances match what eyes see
   const [r,g,b] = rgb.map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
   const l = Math.cbrt(.4122*r + .5363*g + .0515*b), m = Math.cbrt(.2119*r + .6807*g + .1074*b), s = Math.cbrt(.0883*r + .2817*g + .63*b);
   return [.2105*l + .7936*m - .0041*s, 1.978*l - 2.4286*m + .4506*s, .0259*l + .7828*m - .8087*s];
 }
+const dist = (a, b) => Math.hypot(a[0]-b[0], a[1]-b[1], a[2]-b[2]);
 function nameOf(p) {
   const a = lab(mix(...p)); let best = "", bd = 9;
-  for (const [n, q] of NAMES) {
-    const d = Math.hypot(a[0]-q[0], a[1]-q[1], a[2]-q[2]);
-    if (d < bd) { bd = d; best = n; }
-  }
+  for (const [n, q] of NAMES) { const d = dist(a, q); if (d < bd) { bd = d; best = n; } }
   return best;
 }
+// Lights add up instead: red + green = yellow, and all three make white.
+const LIGHTS = [["red",[255,0,0]],["yellow",[255,255,0]],["green",[0,255,0]],["aqua",[0,255,255]],["blue",[0,0,255]],["pink",[255,0,255]]];
+const addLight = ps => [0,1,2].map(c => Math.min(255, ps.reduce((s, p) => s+p[c], 0)));
+const lightName = p => p.every(x => x) ? "white" : LIGHTS.find(l => l[1].join() === p.join())[0];
+const average = ps => ps[0].map((_, c) => ps.reduce((s, p) => s+p[c], 0)/ps.length);
+const paintCss = p => p.length === 3 ? `rgb(${p})` : css(p);
+
+/* ---------- The sum at the top: dot + dot = dot ---------- */
+let mode = "paint";
+function group(list) {
+  const m = new Map();
+  for (const d of list) m.has(d.name) ? m.get(d.name).n++ : m.set(d.name, { ...d, n:1 });
+  return [...m.values()];
+}
+function dot(p, n) {
+  const e = document.createElement("span"); e.className = "dot";
+  if (p) { e.style.background = paintCss(p); const [r,gr,b] = p.length === 3 ? p : out; e.style.color = r*.3+gr*.59+b*.11 > 140 ? "#1d2736" : "#fff"; if (n > 1) e.textContent = n; }
+  else { e.className += " ask"; e.textContent = "?"; }
+  return e;
+}
+function showSum(list, result, text, pop) { // result: a color, null for "?", undefined for no "="
+  const box = $("dots"); box.replaceChildren();
+  group(list).forEach((d, i) => { if (i) box.append("+"); box.append(dot(d.p, d.n)); });
+  if (result !== undefined) { box.append("="); const e = dot(result); if (pop) e.classList.add("pop"); box.append(e); }
+  text ||= ""; $("name").textContent = text && text[0].toUpperCase()+text.slice(1);
+}
+const phrase = list => { const n = group(list).map(d => d.name); return n.length > 1 ? n.slice(0,-1).join(", ")+" and "+n.at(-1) : n[0]; };
 
 /* ---------- Paint simulation ----------
    A small fluid grid. Each cell holds its own recipe, so where blue swirls
@@ -143,6 +214,7 @@ for (let y = 1; y < N-1; y++) for (let x = 1; x < N-1; x++)
 const inside = new Uint8Array(SZ); for (const i of cells) inside[i] = 1;
 
 let drops = [], falling = [], mean = [0,0,0,0,0], stirred = 0, done = false, settle = 0;
+let glitter = [], spin = 0;
 let finger = null, moved = 0, auto = 0, running = false;
 const NEED = 3;                            // how much stirring finishes a mix
 
@@ -173,6 +245,10 @@ function step() {
     const a = auto*.17, b = (auto-1)*.17, r = R*(.5+.2*Math.sin(auto*.11));
     push(C+Math.cos(-a)*r, C+Math.sin(-a)*r, C+Math.cos(-b)*r, C+Math.sin(-b)*r); auto--;
   }
+  if (spin > 0) {                          // fastest in the middle, so colors wind into a spiral
+    spin--;
+    for (const i of cells) { const x = i%N-C, y = (i/N|0)-C, w = .16*Math.exp(-(x*x+y*y)/1100); u[i] += (-y*w-u[i])*.3; v[i] += (x*w-v[i])*.3; }
+  }
   // keep the flow swirling instead of piling up
   for (const i of cells) dv[i] = -.5*(u[i+1]-u[i-1]+v[i+N]-v[i-N]);
   pr.fill(0);
@@ -188,6 +264,7 @@ function step() {
     advect(dye, dye2, 1); [dye, dye2] = [dye2, dye];
     advect([u,v], [u2,v2], .95); [u,u2] = [u2,u]; [v,v2] = [v2,v];
   }
+  for (const s of glitter) { const i = Math.round(s.y)*N+Math.round(s.x); if (inside[i]) { s.x += u[i]; s.y += v[i]; s.a += .06; } const d = Math.hypot(s.x-C, s.y-C), m = R-4; if (d > m) { s.x = C+(s.x-C)*m/d; s.y = C+(s.y-C)*m/d; } }
   // stirring pulls every cell toward the bowl's average and spreads the puddle
   let k = drops.length ? 1-Math.exp(-moved*.5) : 0;
   if (drops.length && moved) {
@@ -203,7 +280,7 @@ function step() {
     for (let c = 0; c < 5; c++) { const d = dye[c]; d[i] = (d[i]+(mean[c]*s-d[i])*k)*g; }
   }
   for (const d of falling) {               // a landing drop spreads out
-    d.t++; const r = R*.36*(1-(1-d.t/16)**3);
+    d.t++; const r = R*(d.r || .36)*(1-(1-d.t/16)**3);
     for (const i of cells) {
       const x = i%N-d.x, y = (i/N|0)-d.y, a = Math.atan2(y,x);
       const e = r*(1+.07*Math.sin(3*a+d.x)+.05*Math.sin(5*a+d.y))-Math.hypot(x,y);
@@ -215,7 +292,7 @@ function step() {
     [dye, dye2] = [dye2, dye];
   }
   falling = falling.filter(d => d.t < 16);
-  return speed > .03 || falling.length || settle || auto || finger;
+  return speed > .03 || falling.length || settle || auto || spin || finger;
 }
 
 const cv = $("bowl"), g = cv.getContext("2d");
@@ -237,6 +314,11 @@ function draw() {
   sg.putImageData(img, 0, 0);
   g.clearRect(0, 0, cv.width, cv.height);
   g.imageSmoothingQuality = "high"; g.drawImage(small, 0, 0, cv.width, cv.height);
+  const z = cv.width/N;
+  for (const s of glitter) {
+    const r = s.r*z*(.75+.4*Math.sin(s.a*3)); g.save(); g.translate(s.x*z, s.y*z); g.rotate(s.a); g.fillStyle = s.c;
+    g.beginPath(); for (let k = 0; k < 8; k++) { const q = k%2 ? r*.35 : r; g.lineTo(Math.cos(k*Math.PI/4)*q, Math.sin(k*Math.PI/4)*q); } g.fill(); g.restore();
+  }
 }
 function loop() { const more = step(); draw(); if (more) requestAnimationFrame(loop); else running = false; }
 function wake() { if (!running) { running = true; requestAnimationFrame(loop); } }
@@ -245,82 +327,203 @@ new ResizeObserver(() => {
   cv.width = cv.height = s; draw();
 }).observe(cv);
 
-/* ---------- Bowl actions ---------- */
-function addDrop(name, p, x, y) {
+/* ---------- Paint bowl ---------- */
+function addDrop(name, p, x, y, r) {
   if (x === undefined) {                   // tapped, not dragged: pick a spot
-    const a = drops.length*2.4+2.6, r = R*.3; x = C+Math.cos(a)*r; y = C+Math.sin(a)*r;
+    const a = drops.length*2.4+2.6, d = R*Math.min(.6, .3+drops.length*.03); x = C+Math.cos(a)*d; y = C+Math.sin(a)*d;
   }
-  drops.push({ name, p }); falling.push({ p, x, y, t:0 });
-  mean = mean.map((_, c) => drops.reduce((s, d) => s+d.p[c], 0)/drops.length);
+  drops.push({ name, p }); falling.push({ p, x, y, r, t:0 });
+  mean = average(drops.map(d => d.p));
   stirred = 0; done = false; settle = 0; auto = 0;
-  showSum(); wake();
-  if (kinds().length === 1) say(name);
+  bowlSum(); wake();
+  if (group(drops).length === 1) say(name);
 }
-function kinds() {
-  const m = new Map();
-  for (const d of drops) { const k = d.p.join(); m.has(k) ? m.get(k).n++ : m.set(k, { ...d, n:1 }); }
-  return [...m.values()];
+function bowlSum() {
+  const many = group(drops).length > 1;
+  if (mode === "paint") {
+    showSum(drops, many ? (done ? mean : null) : undefined, many ? done && nameOf(mean) : drops[0]?.name, done);
+    for (const id of ["stir","spin","empty"]) $(id).disabled = !drops.length;
+    $("keep").disabled = !(done && many);
+  }
 }
-function dot(p, n) {
-  const e = document.createElement("span"); e.className = "dot";
-  if (p) { e.style.background = css(p); const [r,gr,b] = out; e.style.color = r*.3+gr*.59+b*.11 > 140 ? "#1d2736" : "#fff"; if (n > 1) e.textContent = n; }
-  else { e.className += " ask"; e.textContent = "?"; }
-  return e;
-}
-function showSum() {
-  const ks = kinds(), box = $("dots"); box.replaceChildren();
-  ks.forEach((d, i) => { if (i) box.append("+"); box.append(dot(d.p, d.n)); });
-  if (ks.length > 1) { box.append("="); const e = dot(done && mean); if (done) e.classList.add("pop"); box.append(e); }
-  const text = ks.length === 1 ? ks[0].name : done ? nameOf(mean) : "";
-  $("name").textContent = text && text[0].toUpperCase()+text.slice(1);
-  $("stir").disabled = $("empty").disabled = !drops.length;
-  $("keep").disabled = !(done && ks.length > 1);
-}
-function reveal() {
-  showSum();
-  const ks = [...new Set(kinds().map(d => d.name))], n = nameOf(mean);
-  if (kinds().length < 2) return;
-  const list = ks.length > 1 ? ks.slice(0,-1).join(", ")+" and "+ks.at(-1) : ks[0];
-  say(`${list} make ${n}!`);
-}
-$("stir").onclick = () => { auto = 125; wake(); };
-$("empty").onclick = () => {
-  drops = []; falling = []; stirred = settle = auto = 0; done = false; mean = [0,0,0,0,0];
-  for (const a of [...dye,u,v]) a.fill(0);
-  showSum(); draw();
+function reveal() { bowlSum(); if (group(drops).length > 1) say(`${phrase(drops)} make ${nameOf(mean)}!`); }
+const BOWL = {
+  stir() { auto = 190; wake(); },
+  spin() { spin = 80; wake(); },
+  sparkle() {
+    for (let i = 0; i < 45; i++) { const a = Math.random()*6.3, d = R*.9*Math.sqrt(Math.random());
+      glitter.push({ x:C+Math.cos(a)*d, y:C+Math.sin(a)*d, a:Math.random()*6, r:1.2+Math.random()*1.5, c:["#fff","#ffe27a","#ffd0ec","#c4f1ff"][i%4] }); }
+    glitter = glitter.slice(-180); draw();
+  },
+  surprise() {
+    BOWL.empty(); const pool = [...PAINTS];
+    for (let i = 0; i < 3; i++) { const [n, p] = pool.splice(Math.random()*pool.length|0, 1)[0], a = i*2.1+Math.random(); addDrop(n, p, C+Math.cos(a)*R*.42, C+Math.sin(a)*R*.42, .3+Math.random()*.16); }
+    say("What will this make?");
+  },
+  keep() { if (!kept.some(p => p.join() === mean.join())) { kept.push([...mean]); kept = kept.slice(-7); save("kept", kept); showKept(); } },
+  empty() {
+    drops = []; falling = []; glitter = []; stirred = settle = auto = spin = 0; done = false; mean = [0,0,0,0,0];
+    for (const a of [...dye,u,v]) a.fill(0);
+    bowlSum(); draw();
+  }
 };
-$("keep").onclick = () => {
-  if (!kept.some(p => p.join() === mean.join())) { kept.push([...mean]); kept = kept.slice(-6); save("kept", kept); showKept(); }
-};
-
 const at = e => { const r = cv.getBoundingClientRect(), b = cv.clientLeft;
   return [(e.clientX-r.left-b)/cv.clientWidth*N, (e.clientY-r.top-b)/cv.clientHeight*N]; };
 cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); finger = { id:e.pointerId, p:at(e) }; auto = 0; wake(); };
 cv.onpointermove = e => { if (finger?.id !== e.pointerId) return; const q = at(e); push(...finger.p, ...q); finger.p = q; wake(); };
 cv.onpointerup = cv.onpointercancel = e => { if (finger?.id === e.pointerId) finger = null; };
-cv.onkeydown = e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); if (drops.length) $("stir").click(); } };
+cv.onkeydown = e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); if (drops.length) BOWL.stir(); } };
 
-/* ---------- Tubs: tap to drop, or drag into the bowl ---------- */
+/* ---------- Shapes and Lights ----------
+   Each pixel stores which pieces cover it as bits in one number. Every
+   combination of pieces then needs its color worked out only once. */
+const SHAPES = { // drawn in a 24 x 24 box
+  circle:"M12 1a11 11 0 1 0 0 22a11 11 0 1 0 0-22Z",
+  square:"M5 2H19A3 3 0 0 1 22 5V19A3 3 0 0 1 19 22H5A3 3 0 0 1 2 19V5A3 3 0 0 1 5 2Z",
+  triangle:"M10.3 2.6Q12 0 13.7 2.6L23.2 19.4Q24.4 22.4 21.4 22.5H2.6Q-.4 22.4.8 19.4Z",
+  star:"M12 .8 15.3 8 23.2 8.9 17.3 14.2 18.9 22 12 18.1 5.1 22 6.7 14.2 .8 8.9 8.7 8Z",
+  heart:"M12 22.5C4 16.5 .8 12.500 .8 8A6.100 6.100 0 0 1 12 4.600A6.100 6.100 0 0 1 23.200 8C23.200 12.500 20 16.500 12 22.500Z",
+  flower:"M12 12m-4-4.200a4.800 4.800 0 1 1 8 0a4.800 4.800 0 1 1 2.500 7.700a4.800 4.800 0 1 1-6.500 4.500a4.800 4.800 0 1 1-6.500-4.500a4.800 4.800 0 1 1 2.500-7.700Z"
+};
+const bd = $("board"), bg = bd.getContext("2d");
+let pieces = {
+  shapes:[{ name:"blue", p:[0,0,1,0,0], shape:"circle", big:true, x:.38, y:.42 }, { name:"yellow", p:[0,1,0,0,0], shape:"star", big:true, x:.62, y:.56 }],
+  lights:[{ name:"red", p:[255,0,0], shape:"circle", big:true, x:.5, y:.36 }, { name:"green", p:[0,255,0], shape:"circle", big:true, x:.36, y:.6 }, { name:"blue", p:[0,0,255], shape:"circle", big:true, x:.64, y:.6 }]
+};
+let shape = "circle", big = true, W = 0, H = 0, ids, pic, px32, masks = {}, queued = false;
+const MAXP = 12, glow = document.createElement("canvas");
+function maskOf(q) {
+  const s = Math.round(Math.min(W, H*1.2)*(q.big ? .46 : .27)), key = q.shape+s;
+  if (!masks[key]) {
+    const c = document.createElement("canvas"); c.width = c.height = s; const x = c.getContext("2d");
+    x.scale(s/24, s/24); x.fill(new Path2D(SHAPES[q.shape]));
+    const d = x.getImageData(0, 0, s, s).data, m = new Uint8Array(s*s); for (let i = 0; i < m.length; i++) m[i] = d[i*4+3] > 127;
+    masks[key] = { s, m };
+  }
+  return masks[key];
+}
+function each(q, f, skip = 1) {            // visit every board pixel under a piece
+  const { s, m } = maskOf(q), x0 = Math.round(q.x*W-s/2), y0 = Math.round(q.y*H-s/2);
+  for (let y = Math.max(0, -y0); y < Math.min(s, H-y0); y += skip)
+    for (let x = Math.max(0, -x0), e = Math.min(s, W-x0); x < e; x += skip) if (m[y*s+x]) f((y+y0)*W+x+x0);
+}
+const under = bits => pieces[mode].filter((_, i) => bits >> i & 1);
+const blend = list => mode === "lights" ? addLight(list.map(q => q.p)) : average(list.map(q => q.p));
+const blendName = p => mode === "lights" ? lightName(p) : nameOf(p);
+function drawBoard() {
+  queued = false; if (!W || !pieces[mode]) return;
+  ids.fill(0); pieces[mode].forEach((q, i) => { const b = 1 << i; each(q, j => { ids[j] |= b; }); });
+  const lut = new Uint32Array(1 << MAXP);
+  for (let j = 0; j < ids.length; j++) {
+    const b = ids[j]; if (!b) { px32[j] = 0; continue; }
+    if (!lut[b]) { const p = blend(under(b)), [r,g,bl] = p.length === 3 ? p : mix(...p); lut[b] = (255<<24 | bl<<16 | g<<8 | r) >>> 0; }
+    px32[j] = lut[b];
+  }
+  bg.putImageData(pic, 0, 0);
+  if (mode === "lights") {                 // soft bloom around the beams
+    glow.width = Math.ceil(W/40); glow.height = Math.ceil(H/40); const x = glow.getContext("2d");
+    x.imageSmoothingQuality = "high"; x.drawImage(bd, 0, 0, glow.width, glow.height);
+    bg.globalCompositeOperation = "destination-over"; bg.globalAlpha = .55; bg.imageSmoothingQuality = "high"; bg.drawImage(glow, 0, 0, W, H);
+    bg.globalAlpha = 1; bg.globalCompositeOperation = "source-over";
+  }
+}
+const redraw = () => { if (!queued) { queued = true; requestAnimationFrame(drawBoard); } };
+new ResizeObserver(() => {
+  const d = Math.min(2, devicePixelRatio||1), w = Math.round(bd.clientWidth*d), h = Math.round(bd.clientHeight*d);
+  if (!w || (w === W && h === H)) return;
+  bd.width = W = w; bd.height = H = h; masks = {}; ids = new Uint16Array(W*H); pic = bg.createImageData(W, H); px32 = new Uint32Array(pic.data.buffer);
+  drawBoard();
+}).observe(bd);
+
+let lastSaid = "";
+function boardSum(q, speak) {              // describe the biggest overlap touching piece q
+  if (!q || !W) { showSum([], undefined, mode === "lights" ? "Shine some lights" : "Overlap some shapes"); return; }
+  drawBoard();
+  const n = new Map(); each(q, j => n.set(ids[j], (n.get(ids[j])||0)+1), 3);
+  let best = 0, bn = 25; for (const [b, c] of n) if (c > bn && new Set(under(b).map(o => o.name)).size > 1) { best = b; bn = c; }
+  tell(best ? under(best) : [q], speak);
+}
+function tell(list, speak) {
+  const many = group(list).length > 1, p = blend(list), name = many ? blendName(p) : list[0].name;
+  showSum(list, many ? p : undefined, name);
+  const words = many ? `${phrase(list)} make ${name}!` : name;
+  if (speak && words !== lastSaid) say(words); if (speak) lastSaid = words;
+}
+function addPiece(name, p, x, y) {
+  const list = pieces[mode];
+  if (x === undefined) { const a = list.length*2.4; x = .5+Math.cos(a)*.17; y = .5+Math.sin(a)*.17; }
+  if (list.length >= MAXP) list.shift();
+  const q = { name, p, shape, big, x, y }; list.push(q); lastSaid = ""; boardSum(q, true);
+}
+const onBoard = e => { const r = bd.getBoundingClientRect(), b = bd.clientLeft; return [(e.clientX-r.left-b)/bd.clientWidth, (e.clientY-r.top-b)/bd.clientHeight]; };
+const held = new Map();
+bd.onpointerdown = e => {
+  const [x, y] = onBoard(e), j = Math.floor(y*H)*W+Math.floor(x*W), hit = under(ids[j]||0); if (!hit.length) return;
+  const taken = [...held.values()].map(h => h.q), q = hit.reverse().find(o => !taken.includes(o)); if (!q) return;
+  bd.setPointerCapture(e.pointerId); held.set(e.pointerId, { q, dx:q.x-x, dy:q.y-y, x, y, hit, far:false });
+};
+bd.onpointermove = e => {
+  const h = held.get(e.pointerId); if (!h) return; const [x, y] = onBoard(e);
+  if (!h.far && Math.hypot((x-h.x)*bd.clientWidth, (y-h.y)*bd.clientHeight) < 6) return;
+  h.far = true; h.q.x = x+h.dx; h.q.y = y+h.dy; h.sum ??= requestAnimationFrame(() => { h.sum = null; if (pieces[mode]?.includes(h.q)) boardSum(h.q); });
+};
+bd.onpointerup = bd.onpointercancel = e => {
+  const h = held.get(e.pointerId); if (!h) return; held.delete(e.pointerId);
+  if (!h.far) { lastSaid = ""; tell(h.hit, true); return; }   // a tap says the color under the finger
+  const list = pieces[mode], { q } = h;
+  if (q.x < 0 || q.y < 0 || q.x > 1 || q.y > 1) { list.splice(list.indexOf(q), 1); redraw(); boardSum(list.at(-1)); } // dragged off: gone
+  else boardSum(q, true);
+};
+
+/* ---------- Hide the chameleon ---------- */
+const LEVELS = ["orange","green","purple","pink","gray","light blue","light yellow","brown","light green","light purple","peach","olive green","navy blue","dark red","red orange","tan","teal","berry","dark green","golden yellow","lavender","mint green"]
+  .map(n => [n, (n === "pink" ? [1,0,0,1,0] : RECIPES.find(r => r[0] === n)[1])]);
+const parts = p => { const m = Math.min(...p.filter(x => x)); return p.flatMap((x, i) => Array(Math.round(x/m)).fill({ name:BASE[i][0], p:BASE[i][1] })); };
+let level = load("level", 0) % LEVELS.length, coat = [], won = false;
+function showHide(hint) {
+  const [name, goal] = LEVELS[level], skin = coat.length ? average(coat.map(d => d.p)) : null;
+  $("hide").style.background = $("lid").style.fill = css(goal);
+  $("cham").style.color = won ? css(goal) : skin ? css(skin) : "#f2f3f0";
+  $("hide").classList.toggle("won", won);
+  if (hint) showSum(parts(goal), goal, "Try this!");
+  else showSum(coat, coat.length ? (won ? goal : skin) : undefined, won ? "You hid me!" : `Hide me in ${name}`, won);
+}
+function addCoat(name, p) {
+  if (won) return;
+  coat.push({ name, p });
+  const goal = LEVELS[level];
+  won = dist(lab(mix(...average(coat.map(d => d.p)))), lab(mix(...goal[1]))) < .035;
+  showHide(); say(won ? `You hid me! ${phrase(coat)} make ${goal[0]}!` : name);
+}
+const HIDE = {
+  hint() { showHide(true); say("Try "+phrase(parts(LEVELS[level][1]))); },
+  wash() { coat = []; won = false; showHide(); },
+  next() { level = (level+1) % LEVELS.length; save("level", level); HIDE.wash(); say(`Can you hide me in ${LEVELS[level][0]}?`); }
+};
+
+/* ---------- Tubs: tap to add, or drag onto the stage ---------- */
+function add(name, p, e) {
+  if (mode === "hide") return addCoat(name, p);
+  if (mode === "paint") { const q = e && at(e); if (!q) addDrop(name, p); else if (Math.hypot(q[0]-C, q[1]-C) < R) addDrop(name, p, ...q); return; }
+  const q = e && onBoard(e); if (!q) addPiece(name, p); else if (Math.min(...q) > 0 && Math.max(...q) < 1) addPiece(name, p, ...q);
+}
 function tub(name, p) {
-  const b = document.createElement("button"); b.className = "tub"; b.style.setProperty("--c", css(p)); b.setAttribute("aria-label", name);
+  const b = document.createElement("button"); b.className = "tub"; b.style.setProperty("--c", paintCss(p)); b.setAttribute("aria-label", name);
   let start = null, drag = false; const ghost = $("ghost");
   const end = () => { start = null; ghost.style.display = "none"; b.classList.remove("lift"); };
   b.onpointerdown = e => { b.setPointerCapture(e.pointerId); start = [e.clientX, e.clientY]; drag = false; };
   b.onpointermove = e => {
     if (!start) return;
-    if (!drag && Math.hypot(e.clientX-start[0], e.clientY-start[1]) > 12) { drag = true; b.classList.add("lift"); ghost.style.background = css(p); ghost.style.display = "block"; }
+    if (!drag && Math.hypot(e.clientX-start[0], e.clientY-start[1]) > 12) { drag = true; b.classList.add("lift"); ghost.style.background = paintCss(p); ghost.style.display = "block"; }
     if (drag) ghost.style.transform = `translate(${e.clientX}px,${e.clientY}px)`;
   };
-  b.onpointerup = e => {
-    if (start && drag) { const [x,y] = at(e); if (Math.hypot(x-C, y-C) < R) addDrop(name, p, x, y); }
-    end();
-  };
+  b.onpointerup = e => { if (start && drag && document.elementFromPoint(e.clientX, e.clientY)?.closest("#stage")) add(name, p, e); end(); };
   b.onpointercancel = end;
-  b.onclick = () => { if (drag) drag = false; else addDrop(name, p); };
+  b.onclick = () => { if (drag) drag = false; else add(name, p); };
   return b;
 }
-const load = (k, d) => { try { return JSON.parse(localStorage.getItem("mix-"+k)) ?? d; } catch { return d; } };
-const save = (k, x) => { try { localStorage.setItem("mix-"+k, JSON.stringify(x)); } catch {} };
+function load(k, d) { try { return JSON.parse(localStorage.getItem("mix-"+k)) ?? d; } catch { return d; } }
+function save(k, x) { try { localStorage.setItem("mix-"+k, JSON.stringify(x)); } catch {} }
 let kept = load("kept", []);
 const showKept = () => $("kept").replaceChildren(...kept.map(p => tub(nameOf(p), p)));
 
@@ -330,14 +533,46 @@ function say(t) {
   if (!sound || !window.speechSynthesis) return;
   speechSynthesis.cancel(); const s = new SpeechSynthesisUtterance(t); s.lang = "en-US"; s.rate = .9; speechSynthesis.speak(s);
 }
-function showSound() {
-  $("sound").innerHTML = `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/>${sound ? '<path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>' : '<path d="m16 9.5 5 5m0-5-5 5"/>'}</svg>`;
-  $("sound").setAttribute("aria-label", sound ? "Turn voice off" : "Turn voice on");
-}
-$("sound").onclick = () => { sound = !sound; save("sound", sound); if (!sound) window.speechSynthesis?.cancel(); showSound(); };
 
-$("tubs").append(...BASE.map(([n, p]) => tub(n, p)));
-showKept(); showSound(); showSum();
+/* ---------- Buttons and modes ---------- */
+const ICONS = {
+  paint:'<path d="M3 10h18a9 9 0 0 1-18 0zM8 21h8M12 2.500c-2 2.500-2 4 0 4s2-1.500 0-4z"/>', shapes:'<circle cx="9" cy="9" r="6.500"/><rect x="9.500" y="9.500" width="12" height="12" rx="2"/>',
+  lights:'<path d="M9 13 5 21M15 13l4 8M12 14v7M8 3h8v5l-1.500 3h-5L8 8z"/>', hide:'<path d="M2 12q10-13 20 0-10 13-20 0z"/><circle cx="12" cy="12" r="3" fill="currentColor"/>',
+  stir:'<path d="M14 13 20 3M4 14c0 5 14 7 14 1 0-4-10-4-10-1 0 2 5 2 5 0"/>', spin:'<path d="M20 12a8 8 0 1 1-3-6.200M20 3v4h-4"/>',
+  sparkle:'<path d="M10 4q1 7 7 8-6 1-7 8-1-7-7-8 6-1 7-8zM19 2v5M16.500 4.500h5"/>', surprise:'<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01" stroke-width="3"/>',
+  keep:'<path d="M7 3h10M6 7h12v11a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3zM6 13h12"/>', empty:'<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>',
+  hint:'<path d="M9 18h6M10 21.500h4M8.500 15a7 7 0 1 1 7 0v0z"/>', wash:'<path d="M12 3C7 9 5.500 12 5.500 15a6.500 6.500 0 0 0 13 0c0-3-1.500-6-6.500-12z"/>', next:'<path d="M4 12h15M13 6l6 6-6 6"/>',
+  size:'<circle cx="7" cy="16" r="3.500"/><circle cx="15" cy="9" r="6.500"/>',
+  on:'<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor"/><path d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>', off:'<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor"/><path d="m16 9.500 5 5m0-5-5 5"/>'
+};
+const cap = t => t[0].toUpperCase()+t.slice(1);
+function button(id, body, label, fn) {
+  const b = document.createElement("button"); b.id = id; b.innerHTML = `<svg class="i" viewBox="0 0 24 24">${body}</svg>${label}`; b.onclick = fn; return b;
+}
+const act = (o, ids) => ids.map(k => button(k, ICONS[k], cap(k), o[k]));
+function showActs() {
+  const box = $("acts");
+  if (mode === "paint") box.replaceChildren(...act(BOWL, ["stir","spin","sparkle","surprise","keep","empty"]));
+  else if (mode === "hide") box.replaceChildren(...act(HIDE, ["hint","wash","next"]));
+  else box.replaceChildren(
+    ...Object.entries(SHAPES).map(([k, d]) => { const b = button("s-"+k, `<path d="${d}"/>`, "", () => { shape = k; showActs(); }); b.className = "shape"; b.ariaLabel = k; b.ariaPressed = k === shape; return b; }),
+    button("size", ICONS.size, big ? "Big" : "Small", () => { big = !big; showActs(); }),
+    button("empty", ICONS.empty, "Empty", () => { pieces[mode] = []; drawBoard(); boardSum(); }));
+}
+function setMode(m) {
+  mode = document.body.dataset.mode = m; held.clear(); lastSaid = "";
+  for (const b of $("tabs").children) if (b.id !== "sound") b.ariaPressed = b.id === "tab-"+m;
+  showActs();
+  const set = m === "lights" ? LIGHTS : m === "hide" ? BASE : PAINTS;
+  $("tubs").style.setProperty("--cols", Math.min(7, set.length)); $("tubs").classList.toggle("few", set.length < 7);
+  $("tubs").replaceChildren(...set.map(([n, p]) => tub(n, p)));
+  if (m === "paint") bowlSum();
+  else if (m === "hide") { showHide(); if (!won) say(`Can you hide me in ${LEVELS[level][0]}?`); }
+  else requestAnimationFrame(() => { drawBoard(); boardSum(pieces[m].at(-1)); });
+}
+function showSound() { const b = button("sound", ICONS[sound ? "on" : "off"], "", () => { sound = !sound; save("sound", sound); if (!sound) window.speechSynthesis?.cancel(); showSound(); }); b.ariaLabel = sound ? "Turn voice off" : "Turn voice on"; $("sound").replaceWith(b); }
+$("tabs").append(...["paint","shapes","lights","hide"].map(m => button("tab-"+m, ICONS[m], cap(m), () => setMode(m))), button("sound", "", ""));
+showSound(); showKept(); setMode("paint");
 </script>
 </body>
 </html>
