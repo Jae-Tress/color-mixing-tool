@@ -70,6 +70,11 @@ svg.i { width:26px; height:26px; fill:none; stroke:currentColor; stroke-width:2.
   border:4px solid var(--enamel); box-shadow:0 0 0 2px var(--rim),0 4px 7px 1px rgb(20 28 40/.28),inset 0 4px 6px rgb(0 0 0/.18);
 }
 .few .tub { width:min((100vw - 84px)/6,64px); }
+.lamp { display:grid; justify-items:center; gap:10px; padding:0 9px; }
+.dimmer { width:60px; height:clamp(90px,17dvh,150px); border-radius:22px; background:var(--well); border:4px solid var(--enamel); position:relative; overflow:hidden; touch-action:none; cursor:ns-resize; }
+.dimmer::before { content:""; position:absolute; inset:0; background:var(--c); opacity:calc(.25 + .75*var(--v)); transform-origin:bottom; transform:translateY(calc((1 - var(--v))*(100% - 20px))); }
+.dimmer::after { content:""; position:absolute; left:12px; right:12px; top:7px; height:6px; border-radius:3px; background:#fff; box-shadow:0 0 0 1.5px rgb(0 0 0/.35); transform:translateY(calc((1 - var(--v))*(clamp(90px,17dvh,150px) - 28px))); }
+.dimmer:focus-visible { outline:4px solid #4b86e8; outline-offset:3px; }
 [data-mode=lights] .tub { box-shadow:0 0 14px var(--c); }
 #kept .tub { width:40px; }
 [data-mode=lights] #kept, [data-mode=hide] #kept, #kept:empty { display:none; }
@@ -179,11 +184,23 @@ function nearest(a, names) {
 }
 // Lights add up instead: red + green = yellow, and all three make white.
 const LIGHTS = [["red",[255,0,0]],["green",[0,255,0]],["blue",[0,0,255]]];   // like one pixel of a screen
-const LIGHT_NAMES = [...LIGHTS,["yellow",[255,255,0]],["aqua",[0,255,255]],["purple",[153,0,255]],["white",[255,255,255]]].map(([n, p]) => [n, lab(p)]);
-// Strictly, red + blue light is magenta. Kids learn that red + blue is purple, so it leans purple here.
-const addLight = ps => { const s = [0,1,2].map(c => ps.reduce((a, p) => a+p[c], 0));
-  const has = c => ps.some(p => p.join() === c); if (!s[1] && has("255,0,0") && has("0,0,255")) s[0] *= .6;
-  const m = Math.max(...s); return s.map(x => x/m*255); };
+const LIGHT_NAMES = [...LIGHTS,["yellow",[255,255,0]],["aqua",[0,255,255]],["purple",[153,0,255]],["blue purple",[80,0,255]],["pink",[255,0,255]],["hot pink",[255,0,128]],["white",[255,255,255]],
+  ["orange",[255,128,0]],["lime",[128,255,0]],["mint green",[0,255,128]],["sky blue",[0,128,255]],["peach",[255,150,128]],["light yellow",[255,255,128]],["light green",[128,255,128]],
+  ["light aqua",[128,255,255]],["light blue",[128,128,255]],["light pink",[255,128,255]]].map(([n, p]) => [n, lab(p)]);
+const lamp = { red:1, green:1, blue:1 };   // slider positions, 0 to 1
+const lit = q => ({ ...q, p:q.p.map(v => v*lamp[q.name]) });
+// Strictly, equal red + blue light is magenta. Kids learn that red + blue is purple, so
+// red gives way a little to blue, fading out smoothly as either light or any green changes.
+function addLight(ps) {
+  const s = [0,1,2].map(c => Math.min(255, ps.reduce((a, p) => a+p[c], 0))), [r,gr,b] = s, m = Math.min(r, b);
+  if (m > 0) s[0] *= 1 - .4*Math.min(1, b/r)*Math.max(0, 1-gr/m);
+  return s;
+}
+function lightName(p) {
+  const m = Math.max(...p); if (m < 25) return "dark";
+  const n = nearest(lab(p.map(v => v/m*255)), LIGHT_NAMES);
+  return m > 140 ? n : { white:"gray", orange:"brown", peach:"brown" }[n] || "dark "+n.replace("light ", "");
+}
 const average = ps => ps[0].map((_, c) => ps.reduce((s, p) => s+p[c], 0)/ps.length);
 const paintCss = p => p.length === 3 ? `rgb(${p})` : css(p);
 
@@ -416,15 +433,15 @@ function each(q, f, skip = 1) {            // visit every board pixel under a pi
 }
 const under = bits => pieces[mode].filter((_, i) => bits >> i & 1);
 // On paper only the top three layers mix; more than that just turns to mud.
-const mixed = bits => mode === "lights" ? under(bits) : under(bits).slice(-3);
+const mixed = bits => mode === "lights" ? under(bits).filter(q => lamp[q.name] > .03) : under(bits).slice(-3);
 // Each light color counts once, however many of it overlap.
-const blend = list => mode === "lights" ? addLight(group(list).map(q => q.p)) : average(list.map(q => q.p));
-const blendName = p => mode === "lights" ? nearest(lab(p), LIGHT_NAMES) : nameOf(p);
+const blend = list => mode === "lights" ? addLight(group(list).map(q => lit(q).p)) : average(list.map(q => q.p));
+const blendName = p => mode === "lights" ? lightName(p) : nameOf(p);
 // Each extra layer goes a touch deeper (paper) or brighter (light), like stacked
 // tissue paper, so every overlap shows even when the color itself is the same.
 function layered(list) {
   const p = blend(list), n = list.length-1, same = group(list).length < 2;
-  return mode === "lights" ? p.map(v => v+(255-v)*Math.min(.5, n*(same ? .35 : .13))) : [...mix(...p)].map(v => v*(same ? .84 : .94)**n);
+  return mode === "lights" ? p.map(v => v+(Math.max(...p)-v)*Math.min(.5, n*(same ? .35 : .13))) : [...mix(...p)].map(v => v*(same ? .84 : .94)**n);
 }
 function drawBoard() {
   queued = false; if (!W || !pieces[mode]) return;
@@ -434,7 +451,7 @@ function drawBoard() {
     const b = ids[j];
     if (b !== last) {
       last = b; col = colors.get(b);
-      if (col === undefined) { const [r,g,bl] = layered(mixed(b)); col = (255<<24 | bl<<16 | g<<8 | r) >>> 0; colors.set(b, col); }
+      if (col === undefined) { const l = mixed(b), [r,g,bl] = l.length ? layered(l) : [0,0,0], al = mode === "lights" ? Math.min(255, Math.max(r,g,bl)*4) : 255; col = (al<<24 | bl<<16 | g<<8 | r) >>> 0; colors.set(b, col); }
     }
     px32[j] = col;
   }
@@ -451,7 +468,7 @@ new ResizeObserver(() => {
   const d = Math.min(2, devicePixelRatio||1), w = Math.round(bd.clientWidth*d), h = Math.round(bd.clientHeight*d);
   if (!w || (w === W && h === H)) return;
   bd.width = W = w; bd.height = H = h; masks = {}; ids = new Int32Array(W*H); pic = bg.createImageData(W, H); px32 = new Uint32Array(pic.data.buffer);
-  drawBoard();
+  drawBoard(); if (pieces[mode]) boardSum(pieces[mode].at(-1));
 }).observe(bd);
 
 let lastSaid = "";
@@ -462,14 +479,20 @@ function boardSum(q, speak) {              // describe the biggest overlap touch
   let best = 0, bn = 25; for (const [b, c] of n) if (c > bn && new Set(mixed(b).map(o => o.name)).size > 1) { best = b; bn = c; }
   tell(best ? mixed(best) : [q], speak);
 }
+let shown = [];                            // what the sum at the top describes now
 function tell(list, speak) {
-  const many = group(list).length > 1, p = blend(list), name = many ? blendName(p) : list[0].name;
-  showSum(list, many ? layered(list) : undefined, name);
+  shown = list;
+  if (mode === "lights") {
+    list = list.filter(q => lamp[q.name] > .03);
+    if (!list.length) { showSum([], undefined, "Lights off"); return; }
+  }
+  const many = group(list).length > 1, p = blend(list), name = many || mode === "lights" ? blendName(p) : list[0].name;
+  showSum(mode === "lights" ? list.map(lit) : list, many ? layered(list) : undefined, name);
   const words = many ? `${phrase(list)} make ${name}!` : name;
   if (speak && words !== lastSaid) say(words); if (speak) lastSaid = words;
 }
 function addPiece(name, p, x, y) {
-  const list = pieces[mode];
+  const list = pieces[mode]; if (lamp[name] < .2 && mode === "lights") setLamp(name, 1);
   if (x === undefined) { const a = list.length*2.4; x = .5+Math.cos(a)*.17; y = .5+Math.sin(a)*.17; }
   if (list.length >= MAXP) list.shift();
   const q = { name, p, shape, big, x, y }; list.push(q); lastSaid = ""; boardSum(q, true);
@@ -494,6 +517,28 @@ bd.onpointerup = bd.onpointercancel = e => {
   if (q.x < 0 || q.y < 0 || q.x > 1 || q.y > 1) { list.splice(list.indexOf(q), 1); redraw(); boardSum(list.at(-1)); } // dragged off: gone
   else boardSum(q, true);
 };
+
+/* Brightness sliders, one above each light */
+function setLamp(name, v) {
+  lamp[name] = v = Math.max(0, Math.min(1, v)); const e = $("lamp-"+name); if (!e) return;
+  e.style.setProperty("--v", v); e.ariaValueNow = Math.round(v*100); redraw();
+}
+function dimmer(name, p) {
+  const e = document.createElement("div"); e.className = "dimmer"; e.id = "lamp-"+name; e.tabIndex = 0;
+  e.setAttribute("role", "slider"); e.ariaLabel = name+" brightness"; e.ariaOrientation = "vertical"; e.ariaValueMin = 0; e.ariaValueMax = 100;
+  e.style.setProperty("--c", paintCss(p)); e.style.setProperty("--v", lamp[name]); e.ariaValueNow = Math.round(lamp[name]*100);
+  const update = speak => {                // keep describing the same spot if this light is part of it
+    if (shown.some(q => q.name === name && pieces.lights.includes(q))) tell(shown, speak);
+    else { const q = pieces.lights.findLast(o => o.name === name); if (q) boardSum(q, speak); }
+  };
+  const to = y => { const r = e.getBoundingClientRect(), v = 1-(y-r.top-12)/(r.height-24); setLamp(name, v < .04 ? 0 : v > .96 ? 1 : v); update(false); };
+  let on = null;
+  e.onpointerdown = ev => { e.setPointerCapture(ev.pointerId); on = ev.pointerId; to(ev.clientY); };
+  e.onpointermove = ev => { if (on === ev.pointerId) to(ev.clientY); };
+  e.onpointerup = e.onpointercancel = ev => { if (on === ev.pointerId) { on = null; update(true); } };
+  e.onkeydown = ev => { const d = { ArrowUp:.1, ArrowRight:.1, ArrowDown:-.1, ArrowLeft:-.1 }[ev.key]; if (d) { ev.preventDefault(); setLamp(name, lamp[name]+d); update(true); } };
+  return e;
+}
 
 /* ---------- Hide the chameleon ---------- */
 const LEVELS = ["orange","green","purple","pink","gray","light blue","light yellow","brown","light green","light purple","peach","olive green","navy blue","dark red","red orange","tan","teal","berry","dark green","golden yellow","lavender","mint green"]
@@ -589,7 +634,7 @@ function showActs() {
   else box.replaceChildren(
     ...Object.entries(SHAPES).map(([k, d]) => { const b = button("s-"+k, `<path d="${d}"/>`, "", () => { shape = k; showActs(); }); b.className = "shape"; b.ariaLabel = k; b.ariaPressed = k === shape; return b; }),
     button("size", ICONS.size, big ? "Big" : "Small", () => { big = !big; showActs(); }),
-    button("empty", ICONS.empty, "Empty", () => { pieces[mode] = []; drawBoard(); boardSum(); }));
+    button("empty", ICONS.empty, "Empty", () => { pieces[mode] = []; if (mode === "lights") for (const [n] of LIGHTS) setLamp(n, 1); drawBoard(); boardSum(); }));
 }
 let introduced = false;                    // the Lights hello plays once per visit
 function setMode(m) {
@@ -598,7 +643,10 @@ function setMode(m) {
   showActs();
   const set = m === "lights" ? LIGHTS : m === "hide" ? BASE : PAINTS;
   $("tubs").style.setProperty("--cols", Math.min(7, set.length)); $("tubs").classList.toggle("few", set.length < 7);
-  $("tubs").replaceChildren(...set.map(([n, p]) => tub(n, p)));
+  $("tubs").replaceChildren(...set.map(([n, p]) => {
+    if (m !== "lights") return tub(n, p);
+    const d = document.createElement("div"); d.className = "lamp"; d.append(dimmer(n, p), tub(n, p)); return d;
+  }));
   if (m === "paint") bowlSum();
   else if (m === "hide") { showHide(); if (!won) say(`Can you hide me in ${LEVELS[level][0]}?`); }
   else if (m === "lights" && !introduced) { introduced = true; say("Lights mix in a different way!"); }
