@@ -36,6 +36,7 @@ svg.i { width:26px; height:26px; fill:none; stroke:currentColor; stroke-width:2.
 #dots { display:flex; justify-content:center; align-items:center; gap:5px; min-height:36px; font-size:20px; font-weight:700; }
 .dot { width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-size:15px; box-shadow:0 0 0 3px var(--enamel); flex:0 1 30px; }
 .dot.ask { background:var(--enamel); font-size:20px; }
+.many { gap:1px !important; font-size:12px !important; } .many .dot { width:17px; height:17px; flex-basis:17px; font-size:11px; box-shadow:0 0 0 1px var(--enamel); }
 .dot.pop { animation:pop .45s cubic-bezier(.3,1.8,.5,1); }
 @keyframes pop { from { transform:scale(.2); } }
 #name { font-size:27px; line-height:1.25; font-weight:800; min-height:34px; }
@@ -127,13 +128,15 @@ for (let i = 0; i < 8; i++) CUBE.push(HUES[`${i & 1}${i >> 1 & 1}${i >> 2 & 1}`]
 const WHITE = [252,252,250], BLACK = [27,27,31];
 const out = [0,0,0];
 function mix(r, y, b, w, k) {              // writes the RGB result to `out`
-  const h = r + y + b, t = h + w + k || 1, m = Math.max(r, y, b) || 1;
-  r /= m; y /= m; b /= m;
+  const h = r + y + b, t = h + w + k || 1, n = Math.min(r, y, b);
+  const mud = h ? (3*n/h)**.6 : 0;               // equal red + yellow + blue turns to brown...
+  r -= n; y -= n; b -= n;                  // ...and whatever is left over keeps its color
+  const m = Math.max(r, y, b) || 1; r /= m; y /= m; b /= m;
   for (let c = 0; c < 3; c++) {
     let v = 0;
-    if (h > 0) for (let i = 1; i < 8; i++)
+    if (mud < 1) for (let i = 1; i < 7; i++)
       v += (i & 1 ? r : 1 - r) * (i & 2 ? y : 1 - y) * (i & 4 ? b : 1 - b) * CUBE[i][c];
-    out[c] = (v * h + WHITE[c] * w + BLACK[c] * k) / t;
+    out[c] = ((v*(1-mud) + CUBE[7][c]*mud) * h + WHITE[c]*w + BLACK[c]*k) / t;
   }
   const f = 1 + 1.6*w*h/(t*t), l = out[0]*.3+out[1]*.59+out[2]*.11;   // keep pastels bright, not chalky
   for (let c = 0; c < 3; c++) out[c] = Math.max(0, Math.min(255, l+(out[c]-l)*f));
@@ -168,15 +171,17 @@ function lab(rgb) {                        // OKLab: distances match what eyes s
   return [.2105*l + .7936*m - .0041*s, 1.978*l - 2.4286*m + .4506*s, .0259*l + .7828*m - .8087*s];
 }
 const dist = (a, b) => Math.hypot(a[0]-b[0], a[1]-b[1], a[2]-b[2]);
-function nameOf(p) {
-  const a = lab(mix(...p)); let best = "", bd = 9;
-  for (const [n, q] of NAMES) { const d = dist(a, q); if (d < bd) { bd = d; best = n; } }
+const nameOf = p => nearest(lab(mix(...p)), NAMES);
+function nearest(a, names) {
+  let best = "", bd = 9;
+  for (const [n, q] of names) { const d = dist(a, q); if (d < bd) { bd = d; best = n; } }
   return best;
 }
 // Lights add up instead: red + green = yellow, and all three make white.
 const LIGHTS = [["red",[255,0,0]],["yellow",[255,255,0]],["green",[0,255,0]],["aqua",[0,255,255]],["blue",[0,0,255]],["pink",[255,0,255]]];
-const addLight = ps => [0,1,2].map(c => Math.min(255, ps.reduce((s, p) => s+p[c], 0)));
-const lightName = p => p.every(x => x) ? "white" : LIGHTS.find(l => l[1].join() === p.join())[0];
+const LIGHT_NAMES = [...LIGHTS,["white",[255,255,255]],["orange",[255,128,0]],["lime",[128,255,0]],["mint green",[0,255,128]],["sky blue",[0,128,255]],["purple",[128,0,255]],["hot pink",[255,0,128]],
+  ["peach",[255,150,128]],["light yellow",[255,255,128]],["light green",[128,255,128]],["light aqua",[128,255,255]],["light blue",[128,128,255]],["light pink",[255,128,255]]].map(([n, p]) => [n, lab(p)]);
+const addLight = ps => { const s = [0,1,2].map(c => ps.reduce((a, p) => a+p[c], 0)), m = Math.max(...s); return s.map(x => x/m*255); };
 const average = ps => ps[0].map((_, c) => ps.reduce((s, p) => s+p[c], 0)/ps.length);
 const paintCss = p => p.length === 3 ? `rgb(${p})` : css(p);
 
@@ -194,7 +199,7 @@ function dot(p, n) {
   return e;
 }
 function showSum(list, result, text, pop) { // result: a color, null for "?", undefined for no "="
-  const box = $("dots"); box.replaceChildren();
+  const box = $("dots"); box.replaceChildren(); box.className = group(list).length > 6 ? "many" : "";
   group(list).forEach((d, i) => { if (i) box.append("+"); box.append(dot(d.p, d.n)); });
   if (result !== undefined) { box.append("="); const e = dot(result); if (pop) e.classList.add("pop"); box.append(e); }
   text ||= ""; $("name").textContent = text && text[0].toUpperCase()+text.slice(1);
@@ -383,7 +388,7 @@ const SHAPES = { // drawn in a 24 x 24 box
   triangle:"M10.3 2.6Q12 0 13.7 2.6L23.2 19.4Q24.4 22.4 21.4 22.5H2.6Q-.4 22.4.8 19.4Z",
   star:"M12 .8 15.3 8 23.2 8.9 17.3 14.2 18.9 22 12 18.1 5.1 22 6.7 14.2 .8 8.9 8.7 8Z",
   heart:"M12 22.5C4 16.5 .8 12.500 .8 8A6.100 6.100 0 0 1 12 4.600A6.100 6.100 0 0 1 23.200 8C23.200 12.500 20 16.500 12 22.500Z",
-  flower:"M12 12m-4-4.200a4.800 4.800 0 1 1 8 0a4.800 4.800 0 1 1 2.500 7.700a4.800 4.800 0 1 1-6.500 4.500a4.800 4.800 0 1 1-6.500-4.500a4.800 4.800 0 1 1 2.500-7.700Z"
+  flower:"M7.0 12.0a5 5 0 1 1 10 0a5 5 0 1 1 -10 0ZM7.4 5.3a4.6 4.6 0 1 1 9.2 0a4.6 4.6 0 1 1 -9.2 0ZM13.2 8.6a4.6 4.6 0 1 1 9.2 0a4.6 4.6 0 1 1 -9.2 0ZM13.2 15.3a4.6 4.6 0 1 1 9.2 0a4.6 4.6 0 1 1 -9.2 0ZM7.4 18.7a4.6 4.6 0 1 1 9.2 0a4.6 4.6 0 1 1 -9.2 0ZM1.6 15.4a4.6 4.6 0 1 1 9.2 0a4.6 4.6 0 1 1 -9.2 0ZM1.6 8.6a4.6 4.6 0 1 1 9.2 0a4.6 4.6 0 1 1 -9.2 0Z"
 };
 const bd = $("board"), bg = bd.getContext("2d");
 let pieces = {
@@ -391,7 +396,7 @@ let pieces = {
   lights:[{ name:"red", p:[255,0,0], shape:"circle", big:true, x:.5, y:.36 }, { name:"green", p:[0,255,0], shape:"circle", big:true, x:.36, y:.6 }, { name:"blue", p:[0,0,255], shape:"circle", big:true, x:.64, y:.6 }]
 };
 let shape = "circle", big = true, W = 0, H = 0, ids, pic, px32, masks = {}, queued = false;
-const MAXP = 12, glow = document.createElement("canvas");
+const MAXP = 30, glow = document.createElement("canvas");
 function maskOf(q) {
   const s = Math.round(Math.min(W, H*1.2)*(q.big ? .46 : .27)), key = q.shape+s;
   if (!masks[key]) {
@@ -408,16 +413,27 @@ function each(q, f, skip = 1) {            // visit every board pixel under a pi
     for (let x = Math.max(0, -x0), e = Math.min(s, W-x0); x < e; x += skip) if (m[y*s+x]) f((y+y0)*W+x+x0);
 }
 const under = bits => pieces[mode].filter((_, i) => bits >> i & 1);
+// On paper only the top three layers mix; more than that just turns to mud.
+const mixed = bits => mode === "lights" ? under(bits) : under(bits).slice(-3);
 const blend = list => mode === "lights" ? addLight(list.map(q => q.p)) : average(list.map(q => q.p));
-const blendName = p => mode === "lights" ? lightName(p) : nameOf(p);
+const blendName = p => mode === "lights" ? nearest(lab(p), LIGHT_NAMES) : nameOf(p);
+// Each extra layer goes a touch deeper (paper) or brighter (light), like stacked
+// tissue paper, so every overlap shows even when the color itself is the same.
+function layered(list) {
+  const p = blend(list), n = list.length-1, same = group(list).length < 2;
+  return mode === "lights" ? p.map(v => v+(255-v)*Math.min(.5, n*(same ? .35 : .13))) : [...mix(...p)].map(v => v*(same ? .84 : .94)**n);
+}
 function drawBoard() {
   queued = false; if (!W || !pieces[mode]) return;
   ids.fill(0); pieces[mode].forEach((q, i) => { const b = 1 << i; each(q, j => { ids[j] |= b; }); });
-  const lut = new Uint32Array(1 << MAXP);
+  const colors = new Map([[0, 0]]); let last = 0, col = 0;
   for (let j = 0; j < ids.length; j++) {
-    const b = ids[j]; if (!b) { px32[j] = 0; continue; }
-    if (!lut[b]) { const p = blend(under(b)), [r,g,bl] = p.length === 3 ? p : mix(...p); lut[b] = (255<<24 | bl<<16 | g<<8 | r) >>> 0; }
-    px32[j] = lut[b];
+    const b = ids[j];
+    if (b !== last) {
+      last = b; col = colors.get(b);
+      if (col === undefined) { const [r,g,bl] = layered(mixed(b)); col = (255<<24 | bl<<16 | g<<8 | r) >>> 0; colors.set(b, col); }
+    }
+    px32[j] = col;
   }
   bg.putImageData(pic, 0, 0);
   if (mode === "lights") {                 // soft bloom around the beams
@@ -431,7 +447,7 @@ const redraw = () => { if (!queued) { queued = true; requestAnimationFrame(drawB
 new ResizeObserver(() => {
   const d = Math.min(2, devicePixelRatio||1), w = Math.round(bd.clientWidth*d), h = Math.round(bd.clientHeight*d);
   if (!w || (w === W && h === H)) return;
-  bd.width = W = w; bd.height = H = h; masks = {}; ids = new Uint16Array(W*H); pic = bg.createImageData(W, H); px32 = new Uint32Array(pic.data.buffer);
+  bd.width = W = w; bd.height = H = h; masks = {}; ids = new Int32Array(W*H); pic = bg.createImageData(W, H); px32 = new Uint32Array(pic.data.buffer);
   drawBoard();
 }).observe(bd);
 
@@ -440,12 +456,12 @@ function boardSum(q, speak) {              // describe the biggest overlap touch
   if (!q || !W) { showSum([], undefined, mode === "lights" ? "Shine some lights" : "Overlap some shapes"); return; }
   drawBoard();
   const n = new Map(); each(q, j => n.set(ids[j], (n.get(ids[j])||0)+1), 3);
-  let best = 0, bn = 25; for (const [b, c] of n) if (c > bn && new Set(under(b).map(o => o.name)).size > 1) { best = b; bn = c; }
-  tell(best ? under(best) : [q], speak);
+  let best = 0, bn = 25; for (const [b, c] of n) if (c > bn && new Set(mixed(b).map(o => o.name)).size > 1) { best = b; bn = c; }
+  tell(best ? mixed(best) : [q], speak);
 }
 function tell(list, speak) {
   const many = group(list).length > 1, p = blend(list), name = many ? blendName(p) : list[0].name;
-  showSum(list, many ? p : undefined, name);
+  showSum(list, many ? layered(list) : undefined, name);
   const words = many ? `${phrase(list)} make ${name}!` : name;
   if (speak && words !== lastSaid) say(words); if (speak) lastSaid = words;
 }
@@ -465,11 +481,12 @@ bd.onpointerdown = e => {
 bd.onpointermove = e => {
   const h = held.get(e.pointerId); if (!h) return; const [x, y] = onBoard(e);
   if (!h.far && Math.hypot((x-h.x)*bd.clientWidth, (y-h.y)*bd.clientHeight) < 6) return;
+  if (!h.far) { const l = pieces[mode]; l.push(...l.splice(l.indexOf(h.q), 1)); }   // picked-up piece goes on top
   h.far = true; h.q.x = x+h.dx; h.q.y = y+h.dy; h.sum ??= requestAnimationFrame(() => { h.sum = null; if (pieces[mode]?.includes(h.q)) boardSum(h.q); });
 };
 bd.onpointerup = bd.onpointercancel = e => {
   const h = held.get(e.pointerId); if (!h) return; held.delete(e.pointerId);
-  if (!h.far) { lastSaid = ""; tell(h.hit, true); return; }   // a tap says the color under the finger
+  if (!h.far) { lastSaid = ""; tell(mode === "lights" ? h.hit : h.hit.slice(0, 3), true); return; }   // a tap says the color under the finger
   const list = pieces[mode], { q } = h;
   if (q.x < 0 || q.y < 0 || q.x > 1 || q.y > 1) { list.splice(list.indexOf(q), 1); redraw(); boardSum(list.at(-1)); } // dragged off: gone
   else boardSum(q, true);
