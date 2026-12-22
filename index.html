@@ -415,7 +415,8 @@ function each(q, f, skip = 1) {            // visit every board pixel under a pi
 const under = bits => pieces[mode].filter((_, i) => bits >> i & 1);
 // On paper only the top three layers mix; more than that just turns to mud.
 const mixed = bits => mode === "lights" ? under(bits) : under(bits).slice(-3);
-const blend = list => mode === "lights" ? addLight(list.map(q => q.p)) : average(list.map(q => q.p));
+// Each light color counts once, so red + blue is pink however many blues overlap.
+const blend = list => mode === "lights" ? addLight(group(list).map(q => q.p)) : average(list.map(q => q.p));
 const blendName = p => mode === "lights" ? nearest(lab(p), LIGHT_NAMES) : nameOf(p);
 // Each extra layer goes a touch deeper (paper) or brighter (light), like stacked
 // tissue paper, so every overlap shows even when the color itself is the same.
@@ -546,10 +547,21 @@ const showKept = () => $("kept").replaceChildren(...kept.map(p => tub(nameOf(p),
 
 /* ---------- Voice ---------- */
 let sound = load("sound", true);
+// Phones offer several voices and the default is often the most robotic one.
+const GOOD = [/natural|neural/i, /premium/i, /enhanced/i, /google us english/i, /\b(ava|samantha|allison)\b/i, /google/i];
+function bestVoice() {
+  let best = null, bs = GOOD.length;
+  for (const v of speechSynthesis.getVoices()) {
+    if (!/^en[-_]US/i.test(v.lang)) continue;
+    const s = GOOD.findIndex(r => r.test(v.name)); if (s >= 0 && s < bs) { bs = s; best = v; }
+  }
+  return best;                             // null keeps the phone's own default
+}
+window.speechSynthesis?.getVoices();       // browsers load the list on first ask
 function say(t) {
   if (!sound || !window.speechSynthesis) return;
   if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
-  const s = new SpeechSynthesisUtterance(t); s.lang = "en-US"; s.rate = .9; speechSynthesis.speak(s);
+  const s = new SpeechSynthesisUtterance(t); s.lang = "en-US"; const vo = bestVoice(); if (vo) s.voice = vo; s.rate = .97; s.pitch = 1.05; speechSynthesis.speak(s);
 }
 
 /* ---------- Buttons and modes ---------- */
