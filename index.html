@@ -181,7 +181,10 @@ function nearest(a, names) {
 const LIGHTS = [["red",[255,0,0]],["yellow",[255,255,0]],["green",[0,255,0]],["aqua",[0,255,255]],["blue",[0,0,255]],["pink",[255,0,255]]];
 const LIGHT_NAMES = [...LIGHTS,["white",[255,255,255]],["orange",[255,128,0]],["lime",[128,255,0]],["mint green",[0,255,128]],["sky blue",[0,128,255]],["purple",[128,0,255]],["hot pink",[255,0,128]],
   ["peach",[255,150,128]],["light yellow",[255,255,128]],["light green",[128,255,128]],["light aqua",[128,255,255]],["light blue",[128,128,255]],["light pink",[255,128,255]]].map(([n, p]) => [n, lab(p)]);
-const addLight = ps => { const s = [0,1,2].map(c => ps.reduce((a, p) => a+p[c], 0)), m = Math.max(...s); return s.map(x => x/m*255); };
+// Strictly, red + blue light is magenta. Kids learn that red + blue is purple, so it leans purple here.
+const addLight = ps => { const s = [0,1,2].map(c => ps.reduce((a, p) => a+p[c], 0));
+  const has = c => ps.some(p => p.join() === c); if (!s[1] && has("255,0,0") && has("0,0,255")) s[0] *= .6;
+  const m = Math.max(...s); return s.map(x => x/m*255); };
 const average = ps => ps[0].map((_, c) => ps.reduce((s, p) => s+p[c], 0)/ps.length);
 const paintCss = p => p.length === 3 ? `rgb(${p})` : css(p);
 
@@ -415,7 +418,7 @@ function each(q, f, skip = 1) {            // visit every board pixel under a pi
 const under = bits => pieces[mode].filter((_, i) => bits >> i & 1);
 // On paper only the top three layers mix; more than that just turns to mud.
 const mixed = bits => mode === "lights" ? under(bits) : under(bits).slice(-3);
-// Each light color counts once, so red + blue is pink however many blues overlap.
+// Each light color counts once, however many of it overlap.
 const blend = list => mode === "lights" ? addLight(group(list).map(q => q.p)) : average(list.map(q => q.p));
 const blendName = p => mode === "lights" ? nearest(lab(p), LIGHT_NAMES) : nameOf(p);
 // Each extra layer goes a touch deeper (paper) or brighter (light), like stacked
