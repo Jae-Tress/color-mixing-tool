@@ -341,7 +341,7 @@ function addDrop(name, p, x, y, r) {
   mean = average(drops.map(d => d.p));
   stirred = 0; done = false; settle = 0; auto = 0;
   bowlSum(); wake();
-  if (group(drops).length === 1) say(name);
+  say(name);
 }
 function bowlSum() {
   const many = group(drops).length > 1;
@@ -548,7 +548,8 @@ const showKept = () => $("kept").replaceChildren(...kept.map(p => tub(nameOf(p),
 let sound = load("sound", true);
 function say(t) {
   if (!sound || !window.speechSynthesis) return;
-  speechSynthesis.cancel(); const s = new SpeechSynthesisUtterance(t); s.lang = "en-US"; s.rate = .9; speechSynthesis.speak(s);
+  if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
+  const s = new SpeechSynthesisUtterance(t); s.lang = "en-US"; s.rate = .9; speechSynthesis.speak(s);
 }
 
 /* ---------- Buttons and modes ---------- */
