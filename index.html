@@ -178,9 +178,8 @@ function nearest(a, names) {
   return best;
 }
 // Lights add up instead: red + green = yellow, and all three make white.
-const LIGHTS = [["red",[255,0,0]],["yellow",[255,255,0]],["green",[0,255,0]],["aqua",[0,255,255]],["blue",[0,0,255]],["pink",[255,0,255]]];
-const LIGHT_NAMES = [...LIGHTS,["white",[255,255,255]],["orange",[255,128,0]],["lime",[128,255,0]],["mint green",[0,255,128]],["sky blue",[0,128,255]],["purple",[128,0,255]],["hot pink",[255,0,128]],
-  ["peach",[255,150,128]],["light yellow",[255,255,128]],["light green",[128,255,128]],["light aqua",[128,255,255]],["light blue",[128,128,255]],["light pink",[255,128,255]]].map(([n, p]) => [n, lab(p)]);
+const LIGHTS = [["red",[255,0,0]],["green",[0,255,0]],["blue",[0,0,255]]];   // like one pixel of a screen
+const LIGHT_NAMES = [...LIGHTS,["yellow",[255,255,0]],["aqua",[0,255,255]],["purple",[153,0,255]],["white",[255,255,255]]].map(([n, p]) => [n, lab(p)]);
 // Strictly, red + blue light is magenta. Kids learn that red + blue is purple, so it leans purple here.
 const addLight = ps => { const s = [0,1,2].map(c => ps.reduce((a, p) => a+p[c], 0));
   const has = c => ps.some(p => p.join() === c); if (!s[1] && has("255,0,0") && has("0,0,255")) s[0] *= .6;
@@ -592,6 +591,7 @@ function showActs() {
     button("size", ICONS.size, big ? "Big" : "Small", () => { big = !big; showActs(); }),
     button("empty", ICONS.empty, "Empty", () => { pieces[mode] = []; drawBoard(); boardSum(); }));
 }
+let introduced = false;                    // the Lights hello plays once per visit
 function setMode(m) {
   mode = document.body.dataset.mode = m; held.clear(); lastSaid = "";
   for (const b of $("tabs").children) if (b.id !== "sound") b.ariaPressed = b.id === "tab-"+m;
@@ -601,7 +601,8 @@ function setMode(m) {
   $("tubs").replaceChildren(...set.map(([n, p]) => tub(n, p)));
   if (m === "paint") bowlSum();
   else if (m === "hide") { showHide(); if (!won) say(`Can you hide me in ${LEVELS[level][0]}?`); }
-  else requestAnimationFrame(() => { drawBoard(); boardSum(pieces[m].at(-1)); });
+  else if (m === "lights" && !introduced) { introduced = true; say("Lights mix in a different way!"); }
+  if (pieces[m]) requestAnimationFrame(() => { drawBoard(); boardSum(pieces[m].at(-1)); });
 }
 function showSound() { const b = button("sound", ICONS[sound ? "on" : "off"], "", () => { sound = !sound; save("sound", sound); if (!sound) window.speechSynthesis?.cancel(); showSound(); }); b.ariaLabel = sound ? "Turn voice off" : "Turn voice on"; $("sound").replaceWith(b); }
 $("tabs").append(...["paint","shapes","lights","hide"].map(m => button("tab-"+m, ICONS[m], cap(m), () => setMode(m))), button("sound", "", ""));
