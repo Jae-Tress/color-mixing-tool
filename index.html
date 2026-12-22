@@ -70,12 +70,13 @@ svg.i { width:26px; height:26px; fill:none; stroke:currentColor; stroke-width:2.
   border:4px solid var(--enamel); box-shadow:0 0 0 2px var(--rim),0 4px 7px 1px rgb(20 28 40/.28),inset 0 4px 6px rgb(0 0 0/.18);
 }
 .few .tub { width:min((100vw - 84px)/6,64px); }
-.lamp { display:grid; justify-items:center; gap:10px; padding:0 9px; }
-.dimmer { width:60px; height:clamp(90px,17dvh,150px); border-radius:22px; background:var(--well); border:4px solid var(--enamel); position:relative; overflow:hidden; touch-action:none; cursor:ns-resize; }
-.dimmer::before { content:""; position:absolute; inset:0; background:var(--c); opacity:calc(.25 + .75*var(--v)); transform-origin:bottom; transform:translateY(calc((1 - var(--v))*(100% - 20px))); }
-.dimmer::after { content:""; position:absolute; left:12px; right:12px; top:7px; height:6px; border-radius:3px; background:#fff; box-shadow:0 0 0 1.5px rgb(0 0 0/.35); transform:translateY(calc((1 - var(--v))*(clamp(90px,17dvh,150px) - 28px))); }
-.dimmer:focus-visible { outline:4px solid #4b86e8; outline-offset:3px; }
-[data-mode=lights] .tub { box-shadow:0 0 14px var(--c); }
+[data-mode=lights] #tubs { gap:0 8px; }
+.lamp { display:grid; justify-items:center; gap:10px; width:84px; }
+.bulb { width:44px; height:44px; border-radius:50%; border:3px solid var(--enamel); background:color-mix(in srgb, var(--c) calc(var(--v)*100%), #0c0e13); box-shadow:0 0 calc(var(--v)*26px) var(--c); }
+.dimmer { width:64px; height:clamp(96px,19dvh,170px); position:relative; touch-action:none; cursor:ns-resize; border-radius:20px; }
+.dimmer::before { content:""; position:absolute; left:calc(50% - 4px); width:8px; top:12px; bottom:12px; border-radius:4px; background:linear-gradient(var(--c),#0c0e13); box-shadow:0 0 0 1.5px #59637a; }
+.dimmer::after { content:""; position:absolute; left:calc(50% - 15px); width:30px; height:30px; border-radius:50%; background:#fff; box-shadow:0 2px 6px rgb(0 0 0/.6); top:calc((1 - var(--v))*(100% - 32px) + 1px); }
+.dimmer:focus-visible { outline:4px solid #4b86e8; }
 #kept .tub { width:40px; }
 [data-mode=lights] #kept, [data-mode=hide] #kept, #kept:empty { display:none; }
 .tub.lift { opacity:.5; }
@@ -410,9 +411,10 @@ const SHAPES = { // drawn in a 24 x 24 box
   flower:"M7.0 12.0a5 5 0 1 1 10 0a5 5 0 1 1 -10 0ZM7.4 5.3a4.6 4.6 0 1 1 9.2 0a4.6 4.6 0 1 1 -9.2 0ZM13.2 8.6a4.6 4.6 0 1 1 9.2 0a4.6 4.6 0 1 1 -9.2 0ZM13.2 15.3a4.6 4.6 0 1 1 9.2 0a4.6 4.6 0 1 1 -9.2 0ZM7.4 18.7a4.6 4.6 0 1 1 9.2 0a4.6 4.6 0 1 1 -9.2 0ZM1.6 15.4a4.6 4.6 0 1 1 9.2 0a4.6 4.6 0 1 1 -9.2 0ZM1.6 8.6a4.6 4.6 0 1 1 9.2 0a4.6 4.6 0 1 1 -9.2 0Z"
 };
 const bd = $("board"), bg = bd.getContext("2d");
+const beams = () => LIGHTS.map(([name, p], i) => ({ name, p, shape:"circle", big:true, x:[.5,.36,.64][i], y:[.36,.6,.6][i] }));
 let pieces = {
   shapes:[{ name:"blue", p:[0,0,1,0,0], shape:"circle", big:true, x:.38, y:.42 }, { name:"yellow", p:[0,1,0,0,0], shape:"star", big:true, x:.62, y:.56 }],
-  lights:[{ name:"red", p:[255,0,0], shape:"circle", big:true, x:.5, y:.36 }, { name:"green", p:[0,255,0], shape:"circle", big:true, x:.36, y:.6 }, { name:"blue", p:[0,0,255], shape:"circle", big:true, x:.64, y:.6 }]
+  lights:beams()                           // always exactly one of each
 };
 let shape = "circle", big = true, W = 0, H = 0, ids, pic, px32, masks = {}, queued = false;
 const MAXP = 30, glow = document.createElement("canvas");
@@ -492,7 +494,7 @@ function tell(list, speak) {
   if (speak && words !== lastSaid) say(words); if (speak) lastSaid = words;
 }
 function addPiece(name, p, x, y) {
-  const list = pieces[mode]; if (lamp[name] < .2 && mode === "lights") setLamp(name, 1);
+  const list = pieces[mode];
   if (x === undefined) { const a = list.length*2.4; x = .5+Math.cos(a)*.17; y = .5+Math.sin(a)*.17; }
   if (list.length >= MAXP) list.shift();
   const q = { name, p, shape, big, x, y }; list.push(q); lastSaid = ""; boardSum(q, true);
@@ -508,7 +510,9 @@ bd.onpointermove = e => {
   const h = held.get(e.pointerId); if (!h) return; const [x, y] = onBoard(e);
   if (!h.far && Math.hypot((x-h.x)*bd.clientWidth, (y-h.y)*bd.clientHeight) < 6) return;
   if (!h.far) { const l = pieces[mode]; l.push(...l.splice(l.indexOf(h.q), 1)); }   // picked-up piece goes on top
-  h.far = true; h.q.x = x+h.dx; h.q.y = y+h.dy; h.sum ??= requestAnimationFrame(() => { h.sum = null; if (pieces[mode]?.includes(h.q)) boardSum(h.q); });
+  h.far = true; h.q.x = x+h.dx; h.q.y = y+h.dy;
+  if (mode === "lights") { h.q.x = Math.max(.08, Math.min(.92, h.q.x)); h.q.y = Math.max(.08, Math.min(.92, h.q.y)); }   // beams stay on the board
+  h.sum ??= requestAnimationFrame(() => { h.sum = null; if (pieces[mode]?.includes(h.q)) boardSum(h.q); });
 };
 bd.onpointerup = bd.onpointercancel = e => {
   const h = held.get(e.pointerId); if (!h) return; held.delete(e.pointerId);
@@ -518,26 +522,28 @@ bd.onpointerup = bd.onpointercancel = e => {
   else boardSum(q, true);
 };
 
-/* Brightness sliders, one above each light */
+/* Brightness: a glowing dot (tap for on/off) above an up-and-down slider */
 function setLamp(name, v) {
   lamp[name] = v = Math.max(0, Math.min(1, v)); const e = $("lamp-"+name); if (!e) return;
-  e.style.setProperty("--v", v); e.ariaValueNow = Math.round(v*100); redraw();
+  e.style.setProperty("--v", v); e.querySelector(".dimmer").ariaValueNow = Math.round(v*100); e.querySelector(".bulb").ariaPressed = v > 0; redraw();
 }
-function dimmer(name, p) {
-  const e = document.createElement("div"); e.className = "dimmer"; e.id = "lamp-"+name; e.tabIndex = 0;
-  e.setAttribute("role", "slider"); e.ariaLabel = name+" brightness"; e.ariaOrientation = "vertical"; e.ariaValueMin = 0; e.ariaValueMax = 100;
-  e.style.setProperty("--c", paintCss(p)); e.style.setProperty("--v", lamp[name]); e.ariaValueNow = Math.round(lamp[name]*100);
+function lampControl(name, p) {
+  const box = document.createElement("div"), bulb = document.createElement("button"), e = document.createElement("div");
+  box.className = "lamp"; box.id = "lamp-"+name; box.style.setProperty("--c", paintCss(p)); box.append(bulb, e);
+  bulb.className = "bulb"; bulb.ariaLabel = name+" light";
+  e.className = "dimmer"; e.tabIndex = 0; e.setAttribute("role", "slider"); e.ariaLabel = name+" brightness"; e.ariaOrientation = "vertical"; e.ariaValueMin = 0; e.ariaValueMax = 100;
   const update = speak => {                // keep describing the same spot if this light is part of it
     if (shown.some(q => q.name === name && pieces.lights.includes(q))) tell(shown, speak);
-    else { const q = pieces.lights.findLast(o => o.name === name); if (q) boardSum(q, speak); }
+    else boardSum(pieces.lights.find(o => o.name === name), speak);
   };
-  const to = y => { const r = e.getBoundingClientRect(), v = 1-(y-r.top-12)/(r.height-24); setLamp(name, v < .04 ? 0 : v > .96 ? 1 : v); update(false); };
-  let on = null;
+  let before = 1, on = null;
+  bulb.onclick = () => { if (lamp[name] > 0) { before = Math.max(.3, lamp[name]); setLamp(name, 0); } else setLamp(name, before); update(true); };
+  const to = y => { const r = e.getBoundingClientRect(), v = 1-(y-r.top-16)/(r.height-32); setLamp(name, v < .04 ? 0 : v > .96 ? 1 : v); update(false); };
   e.onpointerdown = ev => { e.setPointerCapture(ev.pointerId); on = ev.pointerId; to(ev.clientY); };
   e.onpointermove = ev => { if (on === ev.pointerId) to(ev.clientY); };
   e.onpointerup = e.onpointercancel = ev => { if (on === ev.pointerId) { on = null; update(true); } };
   e.onkeydown = ev => { const d = { ArrowUp:.1, ArrowRight:.1, ArrowDown:-.1, ArrowLeft:-.1 }[ev.key]; if (d) { ev.preventDefault(); setLamp(name, lamp[name]+d); update(true); } };
-  return e;
+  return box;
 }
 
 /* ---------- Hide the chameleon ---------- */
@@ -632,9 +638,16 @@ function showActs() {
   if (mode === "paint") box.replaceChildren(...act(BOWL, ["stir","spin","sparkle","surprise","keep","empty"]));
   else if (mode === "hide") box.replaceChildren(...act(HIDE, ["hint","wash","next"]));
   else box.replaceChildren(
-    ...Object.entries(SHAPES).map(([k, d]) => { const b = button("s-"+k, `<path d="${d}"/>`, "", () => { shape = k; showActs(); }); b.className = "shape"; b.ariaLabel = k; b.ariaPressed = k === shape; return b; }),
-    button("size", ICONS.size, big ? "Big" : "Small", () => { big = !big; showActs(); }),
-    button("empty", ICONS.empty, "Empty", () => { pieces[mode] = []; if (mode === "lights") for (const [n] of LIGHTS) setLamp(n, 1); drawBoard(); boardSum(); }));
+    ...Object.entries(SHAPES).map(([k, d]) => {
+      const lights = mode === "lights", b = button("s-"+k, `<path d="${d}"/>`, "", () => {
+        if (lights) { for (const q of pieces.lights) q.shape = k; drawBoard(); boardSum(pieces.lights.at(-1)); } else shape = k;
+        showActs();
+      });
+      b.className = "shape"; b.ariaLabel = k; b.ariaPressed = k === (lights ? pieces.lights[0].shape : shape); return b;
+    }),
+    ...(mode === "lights" ? [button("reset", ICONS.spin, "Reset", () => { pieces.lights = beams(); for (const [n] of LIGHTS) setLamp(n, 1); showActs(); boardSum(pieces.lights.at(-1)); })] : [
+      button("size", ICONS.size, big ? "Big" : "Small", () => { big = !big; showActs(); }),
+      button("empty", ICONS.empty, "Empty", () => { pieces.shapes = []; drawBoard(); boardSum(); })]));
 }
 let introduced = false;                    // the Lights hello plays once per visit
 function setMode(m) {
@@ -643,10 +656,8 @@ function setMode(m) {
   showActs();
   const set = m === "lights" ? LIGHTS : m === "hide" ? BASE : PAINTS;
   $("tubs").style.setProperty("--cols", Math.min(7, set.length)); $("tubs").classList.toggle("few", set.length < 7);
-  $("tubs").replaceChildren(...set.map(([n, p]) => {
-    if (m !== "lights") return tub(n, p);
-    const d = document.createElement("div"); d.className = "lamp"; d.append(dimmer(n, p), tub(n, p)); return d;
-  }));
+  $("tubs").replaceChildren(...set.map(([n, p]) => m === "lights" ? lampControl(n, p) : tub(n, p)));
+  if (m === "lights") for (const [n] of LIGHTS) setLamp(n, lamp[n]);
   if (m === "paint") bowlSum();
   else if (m === "hide") { showHide(); if (!won) say(`Can you hide me in ${LEVELS[level][0]}?`); }
   else if (m === "lights" && !introduced) { introduced = true; say("Lights mix in a different way!"); }
